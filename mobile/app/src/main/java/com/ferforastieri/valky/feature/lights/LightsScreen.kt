@@ -161,7 +161,8 @@ import com.ferforastieri.valky.core.design.ValkySkeleton
     fun patch(pct:Int)=if(colorMode)LightStatePatch(power=true,mode="color",color=LightColor(state.color.hue,state.color.saturation.coerceAtLeast(1),pct))
         else LightStatePatch(power=true,mode="white",brightness=pct)
     // Largura cheia: o ajuste usa o cartão inteiro, e não só a coluna do nome.
-    Column(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
+    // O respiro entre as cores e a barra de brilho é o mesmo em todos os cartões.
+    Column(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         if(light.capabilities.color)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
             QuickDot(
                 color=warmWhiteColor(state.temperatureKelvin.coerceIn(2700,6500)),
