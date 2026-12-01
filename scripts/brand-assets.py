@@ -1,158 +1,113 @@
 #!/usr/bin/env python3
-"""Gera os ativos da marca do Valkyris a partir do símbolo oficial.
+"""Gera os ativos da marca do Valkyris a partir dos arquivos oficiais.
 
-O símbolo (pena em voo) é um vetor único, fechado em
-scripts/brand/valkyris-simbolo.svg. Daqui ele sai como:
-  - SVG   -> landing, painel e README;
-  - PNG   -> favicon, apple-touch-icon, splash e imagem de compartilhamento;
-  - vetor -> ícone adaptativo do Android, monocromático, notificação, marcador
-             do mapa e símbolo usado dentro do app.
+Fontes (identidade aprovada):
+  - scripts/brand/valkyris-logo.png   -> símbolo (câmera com asa), transparente;
+  - scripts/brand/valkyris-icone.png  -> ícone com fundo escuro.
 
-Uso (precisa de rsvg-convert):
+Daqui saem os PNGs da landing e do painel, o favicon, o apple-touch-icon, o
+splash e os ícones do Android (adaptativo, monocromático e notificação).
+
+Uso (precisa de Pillow):
 
     python3 scripts/brand-assets.py
 
-Cores da identidade: roxo #7A0BC0, fundo do ícone #7107B0, ameixa #3D075A,
-lavanda #F5EDFD.
+Cores da identidade: violeta #B040F0, roxo fundo #401080, fundo do ícone
+#090610 e lavanda #F7F2FC.
 """
 import pathlib
-import re
-import shutil
-import subprocess
-import sys
-import tempfile
+
+from PIL import Image, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCE = ROOT / 'scripts/brand/valkyris-simbolo.svg'
+LOGO = ROOT / 'scripts/brand/valkyris-logo.png'
+ICON = ROOT / 'scripts/brand/valkyris-icone.png'
 
-MAIN = '#7A0BC0'
-BADGE = '#7107B0'
-WHITE = '#FFFFFF'
-
-
-def read_symbol():
-    """Lê o viewBox e o caminho do vetor aprovado (fonte única da forma)."""
-    raw = SOURCE.read_text()
-    box = re.search(r'viewBox="([^"]+)"', raw)
-    path = re.search(r'\sd="([^"]+)"', raw)
-    if not box or not path:
-        sys.exit(f'símbolo inválido: {SOURCE}')
-    view = [float(n) for n in box.group(1).replace(',', ' ').split()]
-    return view[0], view[1], view[2], view[3], path.group(1)
+INK = '#090610'
 
 
-VX, VY, VW, VH, PATH = read_symbol()
+def load(path):
+    """Abre o PNG e corta a transparência em volta (a marca ocupa o miolo)."""
+    image = Image.open(path).convert('RGBA')
+    box = image.getbbox()
+    return image.crop(box) if box else image
 
 
-def path_tag(fill, transform=''):
-    move = f' transform="{transform}"' if transform else ''
-    return f'<path d="{PATH}" fill="{fill}" fill-rule="evenodd"{move}/>'
+def fitted(image, width, height, scale):
+    """Copia a marca centrada numa tela, preservando a proporção."""
+    target_w = width * scale
+    target_h = image.height * target_w / image.width
+    if target_h > height * scale:
+        target_h = height * scale
+        target_w = image.width * target_h / image.height
+    resized = image.resize((max(1, round(target_w)), max(1, round(target_h))), Image.LANCZOS)
+    canvas = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+    canvas.alpha_composite(resized, ((width - resized.width) // 2, (height - resized.height) // 2))
+    return canvas
 
 
-def artboard(width, height, body, background=None):
-    """SVG que embrulha o símbolo numa composição."""
-    backdrop = f'<rect width="{width}" height="{height}" fill="{background}"/>' if background else ''
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
-            f'width="{width}" height="{height}">\n{backdrop}{body}\n</svg>\n')
+def silhouette(image):
+    """Versão branca chapada: o Android colore os ícones de notificação."""
+    white = Image.new('RGBA', image.size, (255, 255, 255, 255))
+    white.putalpha(image.getchannel('A'))
+    return white
 
 
-def fit(width, height, pad=0.0):
-    """Escala e deslocamento para centrar o símbolo numa caixa."""
-    usable_w = width * (1 - pad)
-    usable_h = height * (1 - pad)
-    scale = min(usable_w / VW, usable_h / VH)
-    dx = (width - VW * scale) / 2 - VX * scale
-    dy = (height - VH * scale) / 2 - VY * scale
-    return f'translate({dx:.2f} {dy:.2f}) scale({scale:.5f})'
-
-
-def drawable(path, size, body, width=None, height=None, viewport=None):
-    """VectorDrawable com o símbolo já posicionado no viewport."""
-    width = width or size
-    height = height or size
-    viewport = viewport or (width, height)
-    out = ['<?xml version="1.0" encoding="utf-8"?>',
-           '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
-           f'    android:width="{width:g}dp" android:height="{height:g}dp"',
-           f'    android:viewportWidth="{viewport[0]:g}" android:viewportHeight="{viewport[1]:g}">']
-    out += body
-    out.append('</vector>')
-    path.write_text('\n'.join(out) + '\n')
-
-
-def feather_group(size, pad, fill):
-    """Grupo <group> que põe a pena centrada numa área de `size` dp."""
-    usable = size * (1 - pad)
-    scale = min(usable / VW, usable / VH)
-    dx = (size - VW * scale) / 2 - VX * scale
-    dy = (size - VH * scale) / 2 - VY * scale
-    return [f'    <group android:translateX="{dx:.2f}" android:translateY="{dy:.2f}"'
-            f' android:scaleX="{scale:.5f}" android:scaleY="{scale:.5f}">',
-            f'        <path android:fillColor="{fill}" android:fillType="evenOdd" android:pathData="{PATH}" />',
-            '    </group>']
-
-
-def rsvg(src, dest, width):
-    if not shutil.which('rsvg-convert'):
-        sys.exit('rsvg-convert não encontrado (instale librsvg2-bin).')
-    subprocess.run(['rsvg-convert', '-w', str(width), '-o', str(dest), str(src)], check=True)
+def save(image, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path, optimize=True)
 
 
 def main():
-    out = pathlib.Path(tempfile.mkdtemp(prefix='valkyris-brand-'))
-    res = ROOT / 'mobile/app/src/main/res/drawable'
+    logo = load(LOGO)
+    icon = load(ICON)
 
-    mark = artboard(VW, VH, path_tag(MAIN))
-    (ROOT / 'web/public/valky-mark.svg').write_text(mark)
-    (ROOT / 'web/viewer-public/valky-mark.svg').write_text(mark)
-    # Versão branca para fundo escuro (compartilhamento e telas de login).
-    (ROOT / 'web/public/valky-mark-white.svg').write_text(artboard(VW, VH, path_tag(WHITE)))
+    # Landing, painel e README usam o símbolo solto, transparente.
+    big = fitted(logo, logo.width, logo.height, 1.0)
+    save(big, ROOT / 'web/public/valky-mark.png')
+    save(big, ROOT / 'web/viewer-public/valky-mark.png')
 
-    tmp = out / 'mark.svg'
-    tmp.write_text(mark)
-    rsvg(tmp, ROOT / 'web/public/valky-mark.png', 1024)
+    # Favicon e Apple usam o ícone oficial (fundo escuro + câmera).
+    save(fitted(icon, 512, 512, 1.0), ROOT / 'web/public/favicon.png')
+    save(fitted(icon, 180, 180, 1.0), ROOT / 'web/public/apple-touch-icon.png')
 
-    # Favicon: o símbolo sozinho, transparente, com uma folga pequena.
-    favicon = out / 'favicon.svg'
-    favicon.write_text(artboard(512, 512, path_tag(MAIN, fit(512, 512, 0.10))))
-    rsvg(favicon, ROOT / 'web/public/favicon.png', 512)
+    res = ROOT / 'mobile/app/src/main/res'
 
-    # Apple: o iOS arredonda sozinho; o fundo cheio mantém o símbolo legível.
-    apple = out / 'apple.svg'
-    apple.write_text(artboard(180, 180, path_tag(WHITE, fit(180, 180, 0.34)), BADGE))
-    rsvg(apple, ROOT / 'web/public/apple-touch-icon.png', 180)
+    # Símbolo dentro do app: transparente e na cor original.
+    save(fitted(logo, 384, 384, 1.0), res / 'drawable-nodpi/valky_symbol.png')
 
-    # Ícone adaptativo (Android 8+): fundo roxo cheio e a pena branca na área
-    # segura. Sem ícone legado: o app não roda abaixo do Android 8.
-    (res / 'valky_launcher_background.xml').write_text(
+    # Ícone adaptativo: fundo escuro oficial + câmera na área segura.
+    save(fitted(logo, 432, 432, 0.70), res / 'drawable-nodpi/valky_launcher_foreground.png')
+    save(fitted(silhouette(logo), 432, 432, 0.62), res / 'drawable-nodpi/valky_launcher_monochrome.png')
+    (res / 'drawable/valky_launcher_background.xml').write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
-        f'    <solid android:color="{BADGE}" />\n'
+        f'    <solid android:color="{INK}" />\n'
         '</shape>\n')
-    drawable(res / 'valky_launcher_foreground.xml', 108, feather_group(108, 0.38, WHITE))
-    drawable(res / 'valky_launcher_monochrome.xml', 108, feather_group(108, 0.38, WHITE))
 
-    # Notificação: 24dp na barra de status, com pouca margem.
-    drawable(res / 'ic_notification.xml', 24, feather_group(24, 0.12, WHITE))
+    # Notificação: silhueta branca, com folga pequena para a barra de status.
+    save(fitted(silhouette(logo), 96, 96, 0.88), res / 'drawable-nodpi/ic_notification.png')
 
-    # Símbolo solto dentro do app: a proporção real do desenho evita a pena
-    # achatada quando o Compose encaixa no espaço.
-    drawable(res / 'valky_symbol.xml', 96,
-             [f'    <path android:fillColor="{MAIN}" android:fillType="evenOdd" android:pathData="{PATH}" />'],
-             width=96, height=96 * VH / VW, viewport=(VW, VH))
+    # Splash: a marca precisa caber no círculo que o Android 12 desenha.
+    save(fitted(logo, 512, 512, 0.66), res / 'drawable-nodpi/valky_mark.png')
 
-    # Marcador do mapa: a pena dentro de um círculo branco, como um alfinete.
-    drawable(res / 'valky_map_marker.xml', 108,
-             [f'    <path android:fillColor="{WHITE}" android:pathData="M54,2a52,52 0 1,1 0,104a52,52 0 1,1 0,-104Z" />']
-             + feather_group(108, 0.44, MAIN))
+    # Marcador do mapa: a câmera dentro de um círculo branco.
+    marker = Image.new('RGBA', (324, 324), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(marker)
+    draw.ellipse((12, 12, 312, 312), fill=(255, 255, 255, 255))
+    logo_small = fitted(logo, 324, 324, 0.56)
+    marker.alpha_composite(logo_small)
+    save(marker, res / 'drawable-nodpi/valky_map_marker.png')
 
-    # Splash do Android 12: o sistema desenha o ícone dentro de um círculo
-    # (240dp sobre 288dp), então a pena precisa caber inteira nele.
-    splash = out / 'splash.svg'
-    splash.write_text(artboard(512, 512, path_tag(MAIN, fit(512, 512, 0.36))))
-    rsvg(splash, ROOT / 'mobile/app/src/main/res/drawable-nodpi/valky_mark.png', 512)
+    for legacy in (
+        'drawable/valky_symbol.xml',
+        'drawable/valky_launcher_foreground.xml',
+        'drawable/valky_launcher_monochrome.xml',
+        'drawable/ic_notification.xml',
+        'drawable/valky_map_marker.xml',
+    ):
+        (res / legacy).unlink(missing_ok=True)
 
-    shutil.rmtree(out, ignore_errors=True)
     print('ativos da marca gerados')
 
 

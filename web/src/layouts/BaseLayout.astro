@@ -1,6 +1,5 @@
 ---
-import '@fontsource-variable/playfair-display';
-import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/inter';
 import '../styles/global.css';
 import type { Locale } from '../content/copy';
 interface Props { locale: Locale; title: string; description: string; }
@@ -84,9 +83,8 @@ const structuredData = {
     <link rel="alternate" hreflang="en" href={new URL(`${base}en/${localizedPath}`, Astro.site)} />
     <link rel="alternate" hreflang="x-default" href={new URL(`${base}${localizedPath ? `pt-BR/${localizedPath}` : ''}`, Astro.site)} />
     <link rel="sitemap" href={`${base}sitemap-index.xml`} />
-    <link rel="icon" href={`${base}valky-mark.svg?v=8`} type="image/svg+xml" />
-    <link rel="icon" href={`${base}favicon.png?v=7`} type="image/png" sizes="64x64" />
-    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png?v=8`} sizes="180x180" />
+    <link rel="icon" href={`${base}favicon.png?v=9`} type="image/png" sizes="512x512" />
+    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png?v=9`} sizes="180x180" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Valky" />
     <meta property="og:title" content={title} />

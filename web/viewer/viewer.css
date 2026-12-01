@@ -1,42 +1,42 @@
 :root {
-  --canvas: #f7f1fd;
-  --surface: #fffcfe;
-  --soft: #f0e3fa;
-  --ink: #2b0a3e;
-  --muted: #6d5b7c;
-  --line: #e3d3ef;
-  --signal: #7a0bc0;
-  --accent: #7a0bc0;
+  --canvas: #f7f2fc;
+  --surface: #fffdfe;
+  --soft: #f0e4fa;
+  --ink: #1b0a2a;
+  --muted: #6b5878;
+  --line: #e4d5f0;
+  --signal: #a32fe0;
+  --accent: #a32fe0;
   --alarm: #dc4a44;
   --shadow: 0 12px 36px #241e5210;
-  --display: "Playfair Display Variable", Georgia, serif;
-  --body: "DM Sans Variable", sans-serif;
+  --display: "Inter Variable", system-ui, sans-serif;
+  --body: "Inter Variable", system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", monospace;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --canvas: #150a1e;
-  --surface: #1e0f2a;
-  --soft: #291537;
-  --ink: #f7eefb;
-  --muted: #b7a4c4;
-  --line: #3a2349;
-  --signal: #c089ea;
-  --accent: #c089ea;
+  --canvas: #090610;
+  --surface: #140a1d;
+  --soft: #1e0f2b;
+  --ink: #f6eefb;
+  --muted: #b8a5c6;
+  --line: #33203f;
+  --signal: #d08bf5;
+  --accent: #d08bf5;
   --alarm: #ff766e;
   --shadow: 0 12px 36px #0003;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
-    --canvas: #150a1e;
-    --surface: #1e0f2a;
-    --soft: #291537;
-    --ink: #f7eefb;
-    --muted: #b7a4c4;
-    --line: #3a2349;
-    --signal: #c089ea;
-    --accent: #c089ea;
+    --canvas: #090610;
+    --surface: #140a1d;
+    --soft: #1e0f2b;
+    --ink: #f6eefb;
+    --muted: #b8a5c6;
+    --line: #33203f;
+    --signal: #d08bf5;
+    --accent: #d08bf5;
     --alarm: #ff766e;
     --shadow: 0 12px 36px #0003;
     color-scheme: dark;
@@ -190,7 +190,7 @@ small,
   flex-direction: column;
   justify-content: space-between;
   min-height: 700px;
-  background: radial-gradient(ellipse at 20% 80%, #7a0bc017, transparent 70%);
+  background: radial-gradient(ellipse at 20% 80%, #a32fe017, transparent 70%);
   border-right: 1px solid var(--line);
 }
 .login-story h1 {
@@ -471,11 +471,11 @@ main {
       transparent 1px,
       transparent 16px
     ),
-    #1e0f2a;
+    #140a1d;
   display: grid;
   place-items: center;
   overflow: hidden;
-  color: #b7a4c4;
+  color: #b8a5c6;
 }
 .camera-preview > svg {
   width: 32px;
@@ -500,7 +500,7 @@ main {
   position: absolute;
   top: 12px;
   left: 12px;
-  background: #150a1ebf;
+  background: #090610bf;
   color: #e7e2fe;
   border-color: #fff2;
   backdrop-filter: blur(6px);
@@ -807,13 +807,13 @@ dialog::backdrop {
 }
 .media-stage {
   position: relative;
-  background: #150a1e;
+  background: #090610;
   border-radius: 14px;
   overflow: hidden;
   aspect-ratio: 16/9;
   display: grid;
   place-items: center;
-  color: #b7a4c4;
+  color: #b8a5c6;
   margin-bottom: 16px;
 }
 .media-stage img,
@@ -825,8 +825,8 @@ dialog::backdrop {
 }
 .media-stage .region {
   position: absolute;
-  border: 2px solid #c089ea;
-  background: #c089ea24;
+  border: 2px solid #d08bf5;
+  background: #d08bf524;
   pointer-events: none;
 }
 .media-actions {
@@ -979,7 +979,7 @@ dialog::backdrop {
   .sidebar > .brand img {
     width: clamp(44px, 13vw, 56px);
     height: auto;
-    aspect-ratio: 730 / 605;
+    aspect-ratio: 449 / 322;
   }
   /* Itens redondos e do mesmo tamanho da marca, como na landing. */
   .sidebar nav a,
@@ -1228,10 +1228,10 @@ dialog::backdrop {
 }
 
 /* Leaflet's light cartography and popup chrome stay readable in either app theme. */
-.map .leaflet-popup-content-wrapper, .map .leaflet-popup-tip { background: #ffffff; color: #2b0a3e; }
-.map .leaflet-control-zoom a { background: #ffffff; color: #2b0a3e; }
+.map .leaflet-popup-content-wrapper, .map .leaflet-popup-tip { background: #ffffff; color: #1b0a2a; }
+.map .leaflet-control-zoom a { background: #ffffff; color: #1b0a2a; }
 .map .leaflet-control-attribution { background: #ffffffe6; color: #374151; }
-.map .leaflet-control-attribution a { color: #7a0bc0; }
+.map .leaflet-control-attribution a { color: #a32fe0; }
 
 .update-toast {
   position: fixed;
@@ -1263,7 +1263,7 @@ dialog::backdrop {
   min-width: 0;
 }
 .update-banner-text small {
-  color: var(--muted, #b7a4c4);
+  color: var(--muted, #b8a5c6);
 }
 .update-banner a {
   color: var(--signal);
@@ -1271,7 +1271,7 @@ dialog::backdrop {
   white-space: nowrap;
 }
 .update-banner .update-note {
-  color: var(--muted, #b7a4c4);
+  color: var(--muted, #b8a5c6);
   font-size: 0.8rem;
   max-width: 170px;
 }
@@ -1311,13 +1311,13 @@ dialog::backdrop {
 .lamp-sheet { display: flex; flex-direction: column; gap: 12px; --lamp: #ffd7a0; }
 .lamp-head { display: flex; align-items: center; gap: 12px; }
 .lamp-head > div { flex: 1; }
-.lamp-name small { color: #b7a4c4; }
-.lamp-orb, .tile-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--lamp) 22%, #291537); color: var(--lamp); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 0 18px -6px var(--lamp); }
-.tile-icon { border-radius: 12px; background: #291537; color: var(--signal, #c089ea); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
-.lamp-switch { padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: #291537; color: #f7eefb; font-weight: 600; }
+.lamp-name small { color: #b8a5c6; }
+.lamp-orb, .tile-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--lamp) 22%, #1e0f2b); color: var(--lamp); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 0 18px -6px var(--lamp); }
+.tile-icon { border-radius: 12px; background: #1e0f2b; color: var(--signal, #d08bf5); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.lamp-switch { padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: #1e0f2b; color: #f6eefb; font-weight: 600; }
 .lamp-switch.on { background: #2e2775; border-color: rgba(128,109,248,.35); }
-.lamp-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 14px; background: #291537; }
-.lamp-tabs button { padding: 10px; border: 0; border-radius: 10px; background: transparent; color: #b7a4c4; font-weight: 600; }
+.lamp-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 14px; background: #1e0f2b; }
+.lamp-tabs button { padding: 10px; border: 0; border-radius: 10px; background: transparent; color: #b8a5c6; font-weight: 600; }
 .lamp-tabs button.active { background: #2e2775; color: #e7e2fe; }
 .lamp-block { position: relative; height: 190px; border-radius: 16px; touch-action: none; cursor: crosshair; overflow: hidden;
   background: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000); }
@@ -1325,7 +1325,7 @@ dialog::backdrop {
 .lamp-veil { position: absolute; inset: 0; background: linear-gradient(to top, #ffffff, rgba(255,255,255,0)); }
 .lamp-pin { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
 .lamp-block.white .lamp-pin { top: 50%; }
-.lamp-slider { display: flex; flex-direction: column; gap: 6px; color: #b7a4c4; }
+.lamp-slider { display: flex; flex-direction: column; gap: 6px; color: #b8a5c6; }
 .lamp-slider input { width: 100%; }
 
 /* ---- responsivo ---- */
@@ -1363,7 +1363,7 @@ dialog.remote-open:has(.remote-body) #detail-body {
 .remote-head { display: flex; align-items: center; gap: 12px; }
 .remote-identity { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .remote-identity strong { font-family: var(--display); font-size: 19px; }
-.remote-identity small { color: #b7a4c4; }
+.remote-identity small { color: #b8a5c6; }
 .remote-head-actions { display: flex; align-items: center; gap: 8px; }
 .remote-head-actions .primary { padding: 11px 18px; }
 .remote-mode, .remote-power {
@@ -1371,8 +1371,8 @@ dialog.remote-open:has(.remote-body) #detail-body {
   height: 48px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #291537;
-  color: #c089ea;
+  background: #1e0f2b;
+  color: #d08bf5;
   font: 700 13px var(--mono);
   cursor: pointer;
 }
@@ -1392,8 +1392,8 @@ dialog.remote-open:has(.remote-body) #detail-body {
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 12px;
-  background: #291537;
-  color: #f7eefb;
+  background: #1e0f2b;
+  color: #f6eefb;
   font-size: clamp(12px, 1.5vh, 18px);
   cursor: pointer;
 }
@@ -1409,21 +1409,21 @@ dialog.remote-open:has(.remote-body) #detail-body {
   max-height: 100%;
   margin: 0 auto;
   border-radius: 50%;
-  background: #291537;
+  background: #1e0f2b;
 }
-.remote-dpad button { position: absolute; border: 0; background: transparent; color: #f7eefb; font-size: 16px; cursor: pointer; }
+.remote-dpad button { position: absolute; border: 0; background: transparent; color: #f6eefb; font-size: 16px; cursor: pointer; }
 .remote-dpad .up { top: 5%; left: 50%; transform: translateX(-50%); }
 .remote-dpad .down { bottom: 5%; left: 50%; transform: translateX(-50%); }
 .remote-dpad .left { left: 5%; top: 50%; transform: translateY(-50%); }
 .remote-dpad .right { right: 5%; top: 50%; transform: translateY(-50%); }
-.remote-dpad .ok { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 62px; height: 62px; border-radius: 50%; background: #1e0f2a; color: #c089ea; font-weight: 700; }
+.remote-dpad .ok { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 62px; height: 62px; border-radius: 50%; background: #140a1d; color: #d08bf5; font-weight: 700; }
 .remote-rockers { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .remote-rockers button, .remote-extra button {
   padding: 12px 6px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.10);
-  background: #1e0f2a;
-  color: #f7eefb;
+  background: #140a1d;
+  color: #f6eefb;
   font-size: 13px;
   cursor: pointer;
 }
@@ -1434,15 +1434,15 @@ dialog.remote-open:has(.remote-body) #detail-body {
   gap: 8px;
   padding: 8px;
   border-radius: 16px;
-  background: #291537;
+  background: #1e0f2b;
 }
 .remote-bottom button {
   flex: 1;
   padding: 13px 0;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.10);
-  background: #1e0f2a;
-  color: #f7eefb;
+  background: #140a1d;
+  color: #f6eefb;
   font-size: 14px;
   cursor: pointer;
 }

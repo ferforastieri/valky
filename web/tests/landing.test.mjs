@@ -27,7 +27,7 @@ test('controles e navegação possuem nomes acessíveis', async () => {
   assert.doesNotMatch(pt, /<header[\s>]/);
   assert.doesNotMatch(pt, /<footer[\s>]/);
   assert.match(pt, /© 2026 Fernando Forastieri · MIT/);
-  assert.match(pt, /valky-mark\.svg/);
+  assert.match(pt, /valky-mark\.png/);
   assert.match(pt, /screenshots\/cameras-light\.png/);
   assert.match(pt, /screenshots\/rules-light\.png/);
   assert.match(pt, /screenshots\/settings-dark\.png/);
@@ -44,8 +44,8 @@ test('controles e navegação possuem nomes acessíveis', async () => {
   assert.doesNotMatch(pt, /class="compatibility section"/);
   assert.doesNotMatch(pt, /class="detect section/);
   assert.doesNotMatch(pt, /Sinais que importam/);
-  assert.match(pt, /href="\/valky\/favicon\.png\?v=7"/);
-  assert.match(pt, /href="\/valky\/apple-touch-icon\.png\?v=8"/);
+  assert.match(pt, /href="\/valky\/favicon\.png\?v=9"/);
+  assert.match(pt, /href="\/valky\/apple-touch-icon\.png\?v=9"/);
 });
 
 test('respeita a preferência por movimento reduzido', async () => {

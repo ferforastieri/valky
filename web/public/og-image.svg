@@ -3,8 +3,8 @@
   <desc id="description">Self-hosted home monitoring for ONVIF cameras</desc>
   <defs>
     <linearGradient id="canvas" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#150a1e"/>
-      <stop offset="1" stop-color="#25093a"/>
+      <stop offset="0" stop-color="#090610"/>
+      <stop offset="1" stop-color="#1d0a2e"/>
     </linearGradient>
     <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
       <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000" flood-opacity=".42"/>
@@ -13,30 +13,29 @@
     <clipPath id="screen-b"><rect x="947" y="126" width="206" height="446" rx="28"/></clipPath>
   </defs>
   <rect width="1200" height="630" fill="url(#canvas)"/>
-  <circle cx="1000" cy="62" r="310" fill="#7a0bc0" opacity=".14"/>
-  <path d="M0 505 C150 505 168 442 260 442 S380 532 478 532 S591 392 684 392 S790 462 905 462 S1052 362 1200 362" fill="none" stroke="#a85be0" stroke-width="3" opacity=".42"/>
-  <g transform="translate(72 60)">
-    <rect width="64" height="64" rx="19" fill="#7107b0"/>
-    <image x="10" y="15" width="44" height="36" xlink:href="valky-mark-white.svg"/>
-    <text x="82" y="45" fill="#f7eefb" font-family="Playfair Display, Georgia, serif" font-size="36" font-weight="600" letter-spacing="-1">Valky</text>
+  <circle cx="1000" cy="62" r="310" fill="#b040f0" opacity=".16"/>
+  <path d="M0 505 C150 505 168 442 260 442 S380 532 478 532 S591 392 684 392 S790 462 905 462 S1052 362 1200 362" fill="none" stroke="#c060f0" stroke-width="3" opacity=".45"/>
+  <g>
+    <image x="72" y="55" width="96" height="69" xlink:href="valky-mark.png"/>
+    <text x="188" y="103" fill="#f6eefb" font-family="Inter, Arial, sans-serif" font-size="38" font-weight="800" letter-spacing="-1.4">Valky</text>
   </g>
-  <text x="72" y="230" fill="#f7eefb" font-family="Playfair Display, Georgia, serif" font-size="68" font-weight="600" letter-spacing="-2.4">
+  <text x="72" y="230" fill="#f6eefb" font-family="Inter, Arial, sans-serif" font-size="62" font-weight="800" letter-spacing="-2.6">
     <tspan x="72" dy="0">Sua casa avisa.</tspan>
-    <tspan x="72" dy="78">Seus dados ficam.</tspan>
+    <tspan x="72" dy="74">Seus dados ficam.</tspan>
   </text>
-  <text x="74" y="400" fill="#b7a4c4" font-family="DM Sans, Arial, sans-serif" font-size="24">
+  <text x="74" y="400" fill="#b8a5c6" font-family="Inter, Arial, sans-serif" font-size="24">
     <tspan x="74" dy="0">Monitoramento self-hosted para câmeras ONVIF.</tspan>
     <tspan x="74" dy="36">Seu homelab, seus alertas, seus dados.</tspan>
   </text>
   <g filter="url(#shadow)" transform="rotate(-5 874 329)">
-    <rect x="748" y="70" width="252" height="518" rx="40" fill="#1e0f2a" stroke="#3a2349" stroke-width="2"/>
+    <rect x="748" y="70" width="252" height="518" rx="40" fill="#140a1d" stroke="#33203f" stroke-width="2"/>
     <image x="760" y="82" width="228" height="494" preserveAspectRatio="xMidYMid slice" clip-path="url(#screen-a)" xlink:href="screenshots/overview-dark.png"/>
   </g>
   <g filter="url(#shadow)" transform="rotate(7 1050 349)">
-    <rect x="936" y="115" width="228" height="468" rx="38" fill="#1e0f2a" stroke="#3a2349" stroke-width="2"/>
+    <rect x="936" y="115" width="228" height="468" rx="38" fill="#140a1d" stroke="#33203f" stroke-width="2"/>
     <image x="947" y="126" width="206" height="446" preserveAspectRatio="xMidYMid slice" clip-path="url(#screen-b)" xlink:href="screenshots/events-dark.png"/>
   </g>
-  <rect x="72" y="532" width="372" height="42" rx="21" fill="#291537" stroke="#3a2349"/>
-  <circle cx="98" cy="553" r="6" fill="#a85be0"/>
+  <rect x="72" y="532" width="372" height="42" rx="21" fill="#1e0f2b" stroke="#33203f"/>
+  <circle cx="98" cy="553" r="6" fill="#c060f0"/>
   <text x="116" y="560" fill="#e4d6ee" font-family="monospace" font-size="17">OPEN SOURCE · ANDROID · DOCKER</text>
 </svg>
