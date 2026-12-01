@@ -34,6 +34,7 @@ import com.ferforastieri.valky.R
 import com.ferforastieri.valky.core.design.AnimatedBulbIcon
 import com.ferforastieri.valky.core.design.ValkyBottomSheet
 import com.ferforastieri.valky.core.design.lightTint
+import com.ferforastieri.valky.core.design.LightPresetHues
 import com.ferforastieri.valky.core.design.warmWhiteColor
 import com.ferforastieri.valky.core.model.*
 import com.ferforastieri.valky.core.design.SkeletonList
@@ -144,12 +145,6 @@ import com.ferforastieri.valky.core.design.ValkySkeleton
     }
 }
 
-/**
- * Cores prontas do ajuste rápido. São matizes fixos (não a roda inteira) para
- * caber no cartão e resolver o caso comum em um toque.
- */
-private val quickHues=listOf(6,32,52,142,196,266,318)
-
 @Composable private fun LightQuickControls(light:LightDevice,onQuick:(LightStatePatch)->Unit){
     val state=light.state
     val colorMode=state.mode=="color"
@@ -164,14 +159,15 @@ private val quickHues=listOf(6,32,52,142,196,266,318)
     val brightnessLabel=stringResource(R.string.light_quick_brightness)
     fun patch(pct:Int)=if(colorMode)LightStatePatch(power=true,mode="color",color=LightColor(state.color.hue,state.color.saturation.coerceAtLeast(1),pct))
         else LightStatePatch(power=true,mode="white",brightness=pct)
-    Column(Modifier.fillMaxWidth().padding(start=77.dp,end=16.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
-        if(light.capabilities.color)Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+    // Largura cheia: o ajuste usa o cartão inteiro, e não só a coluna do nome.
+    Column(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
+        if(light.capabilities.color)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
             QuickDot(
                 color=warmWhiteColor(state.temperatureKelvin.coerceIn(2700,6500)),
                 selected=!colorMode,
                 description=stringResource(R.string.light_quick_white),
             ){onQuick(LightStatePatch(power=true,mode="white",temperatureKelvin=state.temperatureKelvin))}
-            quickHues.forEach{hue->
+            LightPresetHues.forEach{hue->
                 QuickDot(
                     color=Color.hsv(hue.toFloat(),.88f,.97f),
                     selected=colorMode&&kotlin.math.abs(state.color.hue-hue)<=4,

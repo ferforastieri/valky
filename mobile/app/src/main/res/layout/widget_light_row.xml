@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Uma lâmpada no widget: a lâmpada no círculo (secondaryContainer), o nome e
-     a situação e, logo abaixo, os ajustes rápidos. Tocar na lâmpada liga ou
-     desliga; tocar no cartão abre a luz; os chips trocam cor e brilho na hora. -->
+<!-- Uma lâmpada no widget: a lâmpada no círculo (secondaryContainer), nome e
+     situação, as cores prontas e o nível. Tocar na lâmpada liga ou desliga;
+     tocar no cartão abre a luz; os chips e o nível ajustam na hora. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_light_row"
@@ -9,11 +9,13 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="8dp"
     android:background="@drawable/widget_light_card"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:orientation="vertical"
     android:paddingStart="10dp"
-    android:paddingTop="9dp"
-    android:paddingEnd="14dp"
-    android:paddingBottom="9dp">
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -23,15 +25,15 @@
 
         <FrameLayout
             android:id="@+id/widget_light_toggle"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="13dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginEnd="12dp"
             android:background="@drawable/widget_bulb_tile">
 
             <ImageView
                 android:id="@+id/widget_light_glow"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:layout_gravity="center"
                 android:contentDescription="@null"
                 android:src="@drawable/widget_light_glow"
@@ -40,8 +42,8 @@
 
             <ImageView
                 android:id="@+id/widget_light_bulb"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
                 android:layout_gravity="center"
                 android:contentDescription="@null"
                 android:src="@drawable/widget_bulb_off"
@@ -60,6 +62,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="serif"
                 android:maxLines="1"
                 android:textColor="@color/widget_ink"
                 android:textSize="15sp"
@@ -70,36 +73,16 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="serif"
                 android:maxLines="1"
                 android:textColor="@color/widget_muted"
                 android:textSize="12sp" />
         </LinearLayout>
-    </LinearLayout>
-
-    <!-- Ajuste rápido: um toque troca a cor e o brilho, sem abrir o app. Fica
-         numa linha própria para caber até no widget de duas células. -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:id="@+id/widget_light_color"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:background="@drawable/widget_pill"
-            android:contentDescription="@string/widget_light_color"
-            android:padding="5dp"
-            android:src="@drawable/widget_color_dot"
-            android:tint="@color/widget_on_secondary_container"
-            tools:ignore="UseAppTint" />
 
         <TextView
             android:id="@+id/widget_light_dimmer"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
             android:layout_marginStart="6dp"
             android:background="@drawable/widget_pill"
             android:contentDescription="@string/widget_light_dimmer"
@@ -111,9 +94,9 @@
 
         <TextView
             android:id="@+id/widget_light_brighter"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_marginStart="6dp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="4dp"
             android:background="@drawable/widget_pill"
             android:contentDescription="@string/widget_light_brighter"
             android:gravity="center"
@@ -122,4 +105,213 @@
             android:textSize="15sp"
             android:textStyle="bold" />
     </LinearLayout>
+
+    <!-- Cores prontas na largura toda do widget: cada chip ocupa a mesma fatia,
+         então não sobra espaço morto à direita. -->
+    <LinearLayout
+        android:id="@+id/widget_light_colors"
+        android:layout_width="match_parent"
+        android:layout_height="28dp"
+        android:layout_marginTop="6dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_light_white"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/light_quick_white"
+                android:padding="5dp"
+                android:src="@drawable/widget_color_dot"
+                android:tint="#FFFFE3B8"
+                tools:ignore="UseAppTint" />
+
+            <ImageView
+                android:id="@+id/widget_light_white_ring"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_choice_ring"
+                android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_light_color_0"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_light_color"
+                android:padding="5dp"
+                android:src="@drawable/widget_color_dot"
+                tools:ignore="UseAppTint" />
+
+            <ImageView
+                android:id="@+id/widget_light_color_0_ring"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_choice_ring"
+                android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_light_color_1"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_light_color"
+                android:padding="5dp"
+                android:src="@drawable/widget_color_dot"
+                tools:ignore="UseAppTint" />
+
+            <ImageView
+                android:id="@+id/widget_light_color_1_ring"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_choice_ring"
+                android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_light_color_2"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_light_color"
+                android:padding="5dp"
+                android:src="@drawable/widget_color_dot"
+                tools:ignore="UseAppTint" />
+
+            <ImageView
+                android:id="@+id/widget_light_color_2_ring"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_choice_ring"
+                android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_light_color_3"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_light_color"
+                android:padding="5dp"
+                android:src="@drawable/widget_color_dot"
+                tools:ignore="UseAppTint" />
+
+            <ImageView
+                android:id="@+id/widget_light_color_3_ring"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_choice_ring"
+                android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_light_color_4"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_light_color"
+                android:padding="5dp"
+                android:src="@drawable/widget_color_dot"
+                tools:ignore="UseAppTint" />
+
+            <ImageView
+                android:id="@+id/widget_light_color_4_ring"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_choice_ring"
+                android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_light_color_5"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_light_color"
+                android:padding="5dp"
+                android:src="@drawable/widget_color_dot"
+                tools:ignore="UseAppTint" />
+
+            <ImageView
+                android:id="@+id/widget_light_color_5_ring"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_choice_ring"
+                android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/widget_light_color_6"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_light_color"
+                android:padding="5dp"
+                android:src="@drawable/widget_color_dot"
+                tools:ignore="UseAppTint" />
+
+            <ImageView
+                android:id="@+id/widget_light_color_6_ring"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_choice_ring"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+
+
 </LinearLayout>

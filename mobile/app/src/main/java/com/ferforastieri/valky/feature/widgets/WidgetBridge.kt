@@ -17,7 +17,6 @@ import com.ferforastieri.valky.core.model.RemoteDevice
 import com.ferforastieri.valky.core.network.ValkyApi
 import com.ferforastieri.valky.core.security.SessionStore
 import java.io.File
-import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -40,6 +39,8 @@ internal data class WidgetLight(
     val saturation: Int = 0,
     val value: Int = 0,
     val temperatureKelvin: Int = 4000,
+    /** A lâmpada anuncia cor: sem isso o widget esconde as cores prontas. */
+    val supportsColor: Boolean = true,
 )
 
 private const val WIDGET_WARM_WHITE = 0xFFFFD7A0.toInt()
@@ -169,6 +170,7 @@ internal object WidgetBridge {
         saturation = state.color.saturation,
         value = state.color.value,
         temperatureKelvin = state.temperatureKelvin,
+        supportsColor = capabilities.color,
     )
 
     private fun photoFile(context: Context) = File(context.applicationContext.filesDir, "widget_camera.jpg")
@@ -229,20 +231,18 @@ internal object WidgetBridge {
      * Toque numa linha do widget de lâmpadas: a lâmpada acende ou a tela dela
      * abre, exatamente como no aplicativo.
      */
-    suspend fun lightItem(context: Context, action: String, id: String) {
+    suspend fun lightItem(context: Context, action: String, id: String, hue: Int = -1) {
         if (id.isBlank()) return
         when (action) {
             WidgetActionReceiver.ITEM_OPEN -> openLight(context, id)
             WidgetActionReceiver.ITEM_TOGGLE -> toggleLight(context, id)
             WidgetActionReceiver.ITEM_BRIGHT_UP -> stepBrightness(context, id, BRIGHTNESS_STEP)
             WidgetActionReceiver.ITEM_BRIGHT_DOWN -> stepBrightness(context, id, -BRIGHTNESS_STEP)
-            WidgetActionReceiver.ITEM_COLOR_NEXT -> cycleColor(context, id)
+            WidgetActionReceiver.ITEM_COLOR -> setColor(context, id, hue)
+            WidgetActionReceiver.ITEM_WHITE -> setWhite(context, id)
             else -> toggleLight(context, id)
         }
     }
-
-    /** Cores do toque rápido do widget: as mesmas do cartão no aplicativo. */
-    private val QUICK_HUES = listOf(6, 32, 52, 142, 196, 266, 318)
 
     /**
      * Brilho em um toque, do widget: no modo colorido mexe no valor da cor (o
@@ -265,18 +265,26 @@ internal object WidgetBridge {
         }
     }
 
-    /** A cor salta para o próximo preset: um toque resolve sem abrir o app. */
-    suspend fun cycleColor(context: Context, id: String) {
+    /** Uma cor pronta do widget: manda o matiz e mantém o nível atual. */
+    suspend fun setColor(context: Context, id: String, hue: Int) {
+        if (hue < 0) return
         val light = state(context).lights.firstOrNull { it.id == id } ?: return
-        val index = if (light.mode == "color") QUICK_HUES.indexOfFirst { abs(it - light.hue) <= 4 } else -1
-        val hue = QUICK_HUES[(index + 1) % QUICK_HUES.size]
         val value = (if (light.mode == "color") light.value else light.brightness).coerceIn(10, 100)
         runCatching {
             api(context).controlLight(id, LightStatePatch(power = true, mode = "color", color = LightColor(hue, 100, value)))
         }
         updateLight(context, id) {
-            it.copy(power = true, mode = "color", hue = hue, saturation = 100, value = value, brightness = value, color = hsv(hue, 100, value))
+            it.copy(power = true, mode = "color", hue = hue, saturation = 100, value = value, color = hsv(hue, 100, value))
         }
+    }
+
+    /** De volta ao branco, no tom que a lâmpada já usava. */
+    suspend fun setWhite(context: Context, id: String) {
+        val light = state(context).lights.firstOrNull { it.id == id } ?: return
+        runCatching {
+            api(context).controlLight(id, LightStatePatch(power = true, mode = "white", temperatureKelvin = light.temperatureKelvin))
+        }
+        updateLight(context, id) { it.copy(power = true, mode = "white", color = WIDGET_WARM_WHITE) }
     }
 
     private fun hsv(hue: Int, saturation: Int, value: Int) = android.graphics.Color.HSVToColor(

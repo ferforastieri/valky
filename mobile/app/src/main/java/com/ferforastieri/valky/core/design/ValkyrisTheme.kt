@@ -45,15 +45,26 @@ private val dark=darkColorScheme(
     surfaceVariant=Color(0xFF291537),onSurfaceVariant=MutedDark,surfaceContainerLow=Color(0xFF1A0C25),
     outline=Color(0xFF4A2F5E),outlineVariant=Color(0xFF38234A),
 )
-// A marca é uma serifa de alto contraste: títulos usam a mesma família para o
-// app parecer a mesma casa da landing. O corpo continua na sans do sistema.
+// A marca é uma serifa de alto contraste: a mesma família vale para TODOS os
+// textos do app, como na landing e no painel.
 private val display=androidx.compose.ui.text.font.FontFamily.Serif
-private val typography=Typography(
+private val base=Typography()
+private val typography=base.copy(
+    displayLarge=base.displayLarge.copy(fontFamily=display),
+    displayMedium=base.displayMedium.copy(fontFamily=display),
+    displaySmall=base.displaySmall.copy(fontFamily=display),
     headlineLarge=TextStyle(fontFamily=display,fontSize=40.sp,lineHeight=44.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.8).sp),
     headlineMedium=TextStyle(fontFamily=display,fontSize=30.sp,lineHeight=35.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.5).sp),
+    headlineSmall=base.headlineSmall.copy(fontFamily=display),
     titleLarge=TextStyle(fontFamily=display,fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.2).sp),
-    titleMedium=TextStyle(fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold),
-    labelLarge=TextStyle(fontSize=14.sp,lineHeight=18.sp,fontWeight=FontWeight.SemiBold),
+    titleMedium=base.titleMedium.copy(fontFamily=display,fontWeight=FontWeight.SemiBold),
+    titleSmall=base.titleSmall.copy(fontFamily=display),
+    bodyLarge=base.bodyLarge.copy(fontFamily=display),
+    bodyMedium=base.bodyMedium.copy(fontFamily=display),
+    bodySmall=base.bodySmall.copy(fontFamily=display),
+    labelLarge=TextStyle(fontFamily=display,fontSize=14.sp,lineHeight=18.sp,fontWeight=FontWeight.SemiBold),
+    labelMedium=base.labelMedium.copy(fontFamily=display),
+    labelSmall=base.labelSmall.copy(fontFamily=display),
 )
 @Composable
 fun ValkyTheme(mode:String="system",content: @Composable () -> Unit) {

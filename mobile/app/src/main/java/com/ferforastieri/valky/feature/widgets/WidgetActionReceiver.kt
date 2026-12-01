@@ -33,6 +33,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
                                 app,
                                 intent.getStringExtra(EXTRA_ITEM_ACTION) ?: segments.getOrNull(0).orEmpty(),
                                 intent.getStringExtra(EXTRA_ID) ?: segments.getOrNull(1).orEmpty(),
+                                intent.getIntExtra(EXTRA_HUE, segments.getOrNull(2)?.toIntOrNull() ?: -1),
                             )
                         }
                         ACTION_REMOTE_KEY -> intent.getStringExtra(EXTRA_KEY)?.let { WidgetBridge.sendKey(app, it) }
@@ -69,12 +70,14 @@ class WidgetActionReceiver : BroadcastReceiver() {
         const val EXTRA_KEY = "key"
         const val EXTRA_TEXT = "text"
         const val EXTRA_ITEM_ACTION = "itemAction"
+        const val EXTRA_HUE = "hue"
 
         /** Toques da linha da lâmpada no widget. */
         const val ITEM_TOGGLE = "toggle"
         const val ITEM_OPEN = "open"
         const val ITEM_BRIGHT_UP = "bright_up"
         const val ITEM_BRIGHT_DOWN = "bright_down"
-        const val ITEM_COLOR_NEXT = "color_next"
+        const val ITEM_COLOR = "color"
+        const val ITEM_WHITE = "white"
     }
 }

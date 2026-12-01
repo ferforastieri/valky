@@ -7,16 +7,16 @@ import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.ferforastieri.valky.R
+import com.ferforastieri.valky.core.design.LightPresetHues
 
 /**
  * Lista de lâmpadas do widget. É uma coleção de verdade: a lista rola, então
  * aparecem TODAS as lâmpadas, não só as que caberiam na altura do widget.
  *
- * Cada linha traz os toques do aplicativo: a lâmpada acende ou apaga, os
- * chips de cor e de brilho ajustam na hora e o resto da linha abre a tela da
- * luz. Numa coleção o toque passa pelo modelo do widget (o "fill-in" é
- * combinado com o PendingIntent do conjunto), por isso cada alvo fica gravado
- * como extra.
+ * Cada linha traz os toques do aplicativo: a lâmpada acende ou apaga, as cores
+ * prontas e o nível ajustam na hora e o resto da linha abre a tela da luz. Numa
+ * coleção o toque passa pelo modelo do widget (o "fill-in" é combinado com o
+ * PendingIntent do conjunto), por isso cada alvo fica gravado como extra.
  */
 class LightsWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = LightsFactory(applicationContext)
@@ -60,22 +60,54 @@ private class LightsFactory(private val context: Context) : RemoteViewsService.R
         )
         row.setViewVisibility(R.id.widget_light_glow, if (on) View.VISIBLE else View.GONE)
         if (on) row.setInt(R.id.widget_light_glow, "setColorFilter", light.color)
-        // O chip mostra a cor atual: tocar nele salta para a próxima cor pronta.
-        row.setInt(
-            R.id.widget_light_color,
-            "setColorFilter",
-            if (light.online) light.color else context.getColor(R.color.widget_muted),
-        )
+        // Cores prontas: cada chip ocupa a mesma fatia da largura. Sem cor na
+        // lâmpada, a fileira inteira some e sobra espaço para o nível.
+        row.setViewVisibility(R.id.widget_light_colors, if (light.supportsColor) View.VISIBLE else View.GONE)
+        if (light.supportsColor) {
+            row.setInt(R.id.widget_light_white, "setColorFilter", WARM_WHITE)
+            row.setViewVisibility(R.id.widget_light_white_ring, if (light.mode != "color") View.VISIBLE else View.GONE)
+            chips.forEachIndexed { index, hue ->
+                val id = CHIP_IDS[index]
+                val selected = light.mode == "color" && kotlin.math.abs(light.hue - hue) <= 4
+                row.setInt(id, "setColorFilter", android.graphics.Color.HSVToColor(floatArrayOf(hue.toFloat(), .88f, .97f)))
+                row.setViewVisibility(RING_IDS[index], if (selected) View.VISIBLE else View.GONE)
+                row.setOnClickFillInIntent(id, item(WidgetActionReceiver.ITEM_COLOR, light.id, hue))
+            }
+            row.setOnClickFillInIntent(R.id.widget_light_white, item(WidgetActionReceiver.ITEM_WHITE, light.id))
+        }
         row.setTextColor(
             R.id.widget_light_state,
             if (light.online) context.getColor(R.color.widget_muted) else context.getColor(R.color.widget_alarm),
         )
         row.setOnClickFillInIntent(R.id.widget_light_toggle, item(WidgetActionReceiver.ITEM_TOGGLE, light.id))
         row.setOnClickFillInIntent(R.id.widget_light_row, item(WidgetActionReceiver.ITEM_OPEN, light.id))
-        row.setOnClickFillInIntent(R.id.widget_light_color, item(WidgetActionReceiver.ITEM_COLOR_NEXT, light.id))
         row.setOnClickFillInIntent(R.id.widget_light_dimmer, item(WidgetActionReceiver.ITEM_BRIGHT_DOWN, light.id))
         row.setOnClickFillInIntent(R.id.widget_light_brighter, item(WidgetActionReceiver.ITEM_BRIGHT_UP, light.id))
         return row
+    }
+
+    companion object {
+        /** Branco do chip fixo quando a lâmpada está no modo branco. */
+        private const val WARM_WHITE = 0xFFFFE3B8.toInt()
+        private val chips = LightPresetHues
+        private val CHIP_IDS = listOf(
+            R.id.widget_light_color_0,
+            R.id.widget_light_color_1,
+            R.id.widget_light_color_2,
+            R.id.widget_light_color_3,
+            R.id.widget_light_color_4,
+            R.id.widget_light_color_5,
+            R.id.widget_light_color_6,
+        )
+        private val RING_IDS = listOf(
+            R.id.widget_light_color_0_ring,
+            R.id.widget_light_color_1_ring,
+            R.id.widget_light_color_2_ring,
+            R.id.widget_light_color_3_ring,
+            R.id.widget_light_color_4_ring,
+            R.id.widget_light_color_5_ring,
+            R.id.widget_light_color_6_ring,
+        )
     }
 
     /**
@@ -83,10 +115,11 @@ private class LightsFactory(private val context: Context) : RemoteViewsService.R
      * dados vão no endereço (jeito que o Android documenta) e também como
      * extras, para não depender de uma única forma.
      */
-    private fun item(action: String, id: String) = Intent()
-        .setData("valky://widget/$action/$id".toUri())
+    private fun item(action: String, id: String, hue: Int? = null) = Intent()
+        .setData("valky://widget/$action/$id${hue?.let { "/$it" }.orEmpty()}".toUri())
         .putExtra(WidgetActionReceiver.EXTRA_ITEM_ACTION, action)
         .putExtra(WidgetActionReceiver.EXTRA_ID, id)
+        .putExtra(WidgetActionReceiver.EXTRA_HUE, hue ?: -1)
 
     override fun getViewTypeCount(): Int = 1
 
