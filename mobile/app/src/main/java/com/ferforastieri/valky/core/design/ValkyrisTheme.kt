@@ -15,10 +15,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 
-// Paleta Valky: roxo principal (#806DF8) e secundário (#594DFC), com neutros
-// levemente arroxeados para o texto e os fundos continuarem legíveis.
-val CanvasLight=Color(0xFFF5F3FC);val SurfaceLight=Color(0xFFFBFAFF);val InkLight=Color(0xFF1A1726);val MutedLight=Color(0xFF6B6580);val SignalLight=Color(0xFF594DFC);val AlarmLight=Color(0xFFDC4A44)
-val CanvasDark=Color(0xFF14121C);val SurfaceDark=Color(0xFF1C1926);val InkDark=Color(0xFFF2F0FA);val MutedDark=Color(0xFFA9A3BC);val SignalDark=Color(0xFF9B8CFA);val AlarmDark=Color(0xFFFF766E)
+// Paleta Valkyris: roxo da pena (#7A0BC0), ameixa do wordmark (#3D075A) e
+// lavanda da identidade (#F5EDFD), com neutros arroxeados para o texto e os
+// fundos continuarem legíveis.
+val CanvasLight=Color(0xFFF7F1FD);val SurfaceLight=Color(0xFFFFFCFE);val InkLight=Color(0xFF2B0A3E);val MutedLight=Color(0xFF6D5B7C);val SignalLight=Color(0xFF7A0BC0);val AlarmLight=Color(0xFFDC4A44)
+val CanvasDark=Color(0xFF150A1E);val SurfaceDark=Color(0xFF1E0F2A);val InkDark=Color(0xFFF7EEFB);val MutedDark=Color(0xFFB7A4C4);val SignalDark=Color(0xFFC089EA);val AlarmDark=Color(0xFFFF8A80)
 object ColorTokens {
     // Tile dos ícones de destaque. Segue o tema como os outros cartões: claro no
     // tema claro (com ícone roxo) e escuro no escuro — antes era um quadrado
@@ -27,27 +28,30 @@ object ColorTokens {
     val OnBrandTile:Color @Composable @ReadOnlyComposable get()=MaterialTheme.colorScheme.secondary
 }
 private val light=lightColorScheme(
-    primary=Color(0xFF806DF8),onPrimary=Color(0xFFFFFFFF),primaryContainer=Color(0xFFE7E2FE),onPrimaryContainer=Color(0xFF241E52),
-    secondary=Color(0xFF594DFC),onSecondary=Color(0xFFFFFFFF),secondaryContainer=Color(0xFFDFDBFE),onSecondaryContainer=Color(0xFF1B1550),
-    tertiary=MutedLight,onTertiary=Color(0xFFFFFFFF),tertiaryContainer=Color(0xFFEDEAF8),onTertiaryContainer=InkLight,
+    primary=Color(0xFF7A0BC0),onPrimary=Color(0xFFFFFFFF),primaryContainer=Color(0xFFEEDFFA),onPrimaryContainer=Color(0xFF3D075A),
+    secondary=Color(0xFF5E0693),onSecondary=Color(0xFFFFFFFF),secondaryContainer=Color(0xFFEFE0FA),onSecondaryContainer=Color(0xFF3D075A),
+    tertiary=MutedLight,onTertiary=Color(0xFFFFFFFF),tertiaryContainer=Color(0xFFF0E3FA),onTertiaryContainer=InkLight,
     error=AlarmLight,onError=Color(0xFFFFFFFF),errorContainer=Color(0xFFFBE1DF),onErrorContainer=Color(0xFF6A1A17),
     background=CanvasLight,onBackground=InkLight,surface=SurfaceLight,onSurface=InkLight,
-    surfaceVariant=Color(0xFFEFECFA),onSurfaceVariant=MutedLight,surfaceContainerLow=Color(0xFFF7F5FD),
-    outline=Color(0xFFDCD7EE),outlineVariant=Color(0xFFE6E2F3),
+    surfaceVariant=Color(0xFFF0E3FA),onSurfaceVariant=MutedLight,surfaceContainerLow=Color(0xFFFBF6FE),
+    outline=Color(0xFFDCC8EC),outlineVariant=Color(0xFFE8DAF3),
 )
 private val dark=darkColorScheme(
-    primary=Color(0xFF9B8CFA),onPrimary=Color(0xFF1A1433),primaryContainer=Color(0xFF322A6B),onPrimaryContainer=Color(0xFFE7E2FE),
-    secondary=Color(0xFF8E85FB),onSecondary=Color(0xFF1B1550),secondaryContainer=Color(0xFF2E2775),onSecondaryContainer=Color(0xFFDFDBFE),
-    tertiary=MutedDark,onTertiary=Color(0xFF1A1433),tertiaryContainer=Color(0xFF2A2536),onTertiaryContainer=InkDark,
-    error=AlarmDark,onError=Color(0xFF32100E),errorContainer=Color(0xFF4C2623),onErrorContainer=Color(0xFFFFDAD6),
+    primary=Color(0xFFC089EA),onPrimary=Color(0xFF2B0A3E),primaryContainer=Color(0xFF4A1E63),onPrimaryContainer=Color(0xFFF3E3FB),
+    secondary=Color(0xFFA85BE0),onSecondary=Color(0xFF1E0729),secondaryContainer=Color(0xFF4A1E63),onSecondaryContainer=Color(0xFFF3E3FB),
+    tertiary=MutedDark,onTertiary=Color(0xFF1E0729),tertiaryContainer=Color(0xFF2E1A3D),onTertiaryContainer=InkDark,
+    error=AlarmDark,onError=Color(0xFF3A0A12),errorContainer=Color(0xFF4A1020),onErrorContainer=Color(0xFFFFDAD6),
     background=CanvasDark,onBackground=InkDark,surface=SurfaceDark,onSurface=InkDark,
-    surfaceVariant=Color(0xFF262231),onSurfaceVariant=MutedDark,surfaceContainerLow=Color(0xFF191623),
-    outline=Color(0xFF3B3550),outlineVariant=Color(0xFF2C2740),
+    surfaceVariant=Color(0xFF291537),onSurfaceVariant=MutedDark,surfaceContainerLow=Color(0xFF1A0C25),
+    outline=Color(0xFF4A2F5E),outlineVariant=Color(0xFF38234A),
 )
+// A marca é uma serifa de alto contraste: títulos usam a mesma família para o
+// app parecer a mesma casa da landing. O corpo continua na sans do sistema.
+private val display=androidx.compose.ui.text.font.FontFamily.Serif
 private val typography=Typography(
-    headlineLarge=TextStyle(fontSize=40.sp,lineHeight=42.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-1.2).sp),
-    headlineMedium=TextStyle(fontSize=30.sp,lineHeight=34.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.7).sp),
-    titleLarge=TextStyle(fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.3).sp),
+    headlineLarge=TextStyle(fontFamily=display,fontSize=40.sp,lineHeight=44.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.8).sp),
+    headlineMedium=TextStyle(fontFamily=display,fontSize=30.sp,lineHeight=35.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.5).sp),
+    titleLarge=TextStyle(fontFamily=display,fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.2).sp),
     titleMedium=TextStyle(fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold),
     labelLarge=TextStyle(fontSize=14.sp,lineHeight=18.sp,fontWeight=FontWeight.SemiBold),
 )

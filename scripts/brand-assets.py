@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Gera os ativos da marca do Valky a partir de uma fonte única.
+"""Gera os ativos da marca do Valkyris a partir do símbolo oficial.
 
-A marca (escudo com asas e gema) é definida aqui em coordenadas e sai como:
+O símbolo (pena em voo) é um vetor único, fechado em
+scripts/brand/valkyris-simbolo.svg. Daqui ele sai como:
   - SVG   -> landing, painel e README;
   - PNG   -> favicon, apple-touch-icon, splash e imagem de compartilhamento;
   - vetor -> ícone adaptativo do Android, monocromático, notificação, marcador
@@ -11,221 +12,145 @@ Uso (precisa de rsvg-convert):
 
     python3 scripts/brand-assets.py
 
-Cores da identidade: principal #806DF8, secundária #594DFC.
+Cores da identidade: roxo #7A0BC0, fundo do ícone #7107B0, ameixa #3D075A,
+lavanda #F5EDFD.
 """
-import math
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-MAIN, SECOND = '#806DF8', '#594DFC'
-GEM_LIGHT, GEM_DARK, CREASE = '#B7C7FC', '#6E8CF6', '#3B2FA8'
-DARK = '#14121C'
+SOURCE = ROOT / 'scripts/brand/valkyris-simbolo.svg'
 
-# --- geometria da marca (mesmas proporções do desenho aprovado) --------------
-W, H, C = 455.0, 335.0, 227.5
-BBOX = (26.0, 18.0, 429.0, 310.0)  # viewBox justo: sem margem sobrando
+MAIN = '#7A0BC0'
+BADGE = '#7107B0'
+WHITE = '#FFFFFF'
 
 
-def mirror(pts):
-    return [(round(2 * C - x, 1), y) for x, y in reversed(pts)]
+def read_symbol():
+    """Lê o viewBox e o caminho do vetor aprovado (fonte única da forma)."""
+    raw = SOURCE.read_text()
+    box = re.search(r'viewBox="([^"]+)"', raw)
+    path = re.search(r'\sd="([^"]+)"', raw)
+    if not box or not path:
+        sys.exit(f'símbolo inválido: {SOURCE}')
+    view = [float(n) for n in box.group(1).replace(',', ' ').split()]
+    return view[0], view[1], view[2], view[3], path.group(1)
 
 
-def d(pts):
-    return 'M ' + ' L '.join(f'{x:g},{y:g}' for x, y in pts) + ' Z'
+VX, VY, VW, VH, PATH = read_symbol()
 
 
-LEFT = [(26, 19), (33, 38), (55, 111), (83, 160), (168, 237), (220, 302), (228, 310), (190, 170), (164, 66)]
-RIGHT = mirror(LEFT)
-CREASE_LEFT = [(164, 66), (190, 170), (228, 310), (210, 300), (172, 168), (150, 70)]
-CREASE_RIGHT = mirror(CREASE_LEFT)
-GEM = [(C, 18), (C + 20, 100), (C, 190), (C - 20, 100)]
-GEM_SHINE = [(C, 18), (C - 20, 100), (C, 190)]
-
-VX, VY = int(BBOX[0]), int(BBOX[1])
-VW, VH = int(BBOX[2] - BBOX[0]), int(BBOX[3] - BBOX[1])
-
-DEFS = (f'<defs><linearGradient id="v" x1="0" y1="1" x2="1" y2="0">'
-        f'<stop offset="0" stop-color="{SECOND}"/><stop offset="1" stop-color="{MAIN}"/></linearGradient>'
-        f'<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
-        f'<stop offset="0" stop-color="{GEM_LIGHT}"/><stop offset="1" stop-color="{GEM_DARK}"/></linearGradient></defs>')
-
-SVG = (
-    f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{VX} {VY} {VW} {VH}" width="{VW}" height="{VH}">\n'
-    f'{DEFS}\n'
-    f'<path d="{d(LEFT)}" fill="url(#v)"/>\n'
-    f'<path d="{d(RIGHT)}" fill="url(#v)"/>\n'
-    f'<path d="{d(CREASE_LEFT)}" fill="{CREASE}" opacity="0.35"/>\n'
-    f'<path d="{d(CREASE_RIGHT)}" fill="{CREASE}" opacity="0.35"/>\n'
-    f'<path d="{d(GEM)}" fill="url(#g)"/>\n'
-    f'<path d="{d(GEM_SHINE)}" fill="#FFFFFF" opacity="0.4"/>\n'
-    f'</svg>\n')
+def path_tag(fill, transform=''):
+    move = f' transform="{transform}"' if transform else ''
+    return f'<path d="{PATH}" fill="{fill}" fill-rule="evenodd"{move}/>'
 
 
-def path_data(pts):
-    return ' '.join(f'{"M" if i == 0 else "L"}{x:g},{y:g}' for i, (x, y) in enumerate(pts)) + 'Z'
+def artboard(width, height, body, background=None):
+    """SVG que embrulha o símbolo numa composição."""
+    backdrop = f'<rect width="{width}" height="{height}" fill="{background}"/>' if background else ''
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+            f'width="{width}" height="{height}">\n{backdrop}{body}\n</svg>\n')
 
 
-# Centro de massa do desenho, medido no SVG rasterizado (a marca é mais pesada
-# em cima: as asas concentram a área e o bico embaixo é fino). Centralizar pela
-# caixa deixava o símbolo parecendo baixo no ícone; por isso o encaixe usa a
-# massa, que é o que o olho lê como centro.
-MASS_RATIO = 0.396
+def fit(width, height, pad=0.0):
+    """Escala e deslocamento para centrar o símbolo numa caixa."""
+    usable_w = width * (1 - pad)
+    usable_h = height * (1 - pad)
+    scale = min(usable_w / VW, usable_h / VH)
+    dx = (width - VW * scale) / 2 - VX * scale
+    dy = (height - VH * scale) / 2 - VY * scale
+    return f'translate({dx:.2f} {dy:.2f}) scale({scale:.5f})'
 
 
-def fit(target, pad):
-    x0, y0, x1, y1 = BBOX
-    scale = min((target - 2 * pad) / (x1 - x0), (target - 2 * pad) / (y1 - y0))
-    dx = (target - (x1 - x0) * scale) / 2 - x0 * scale
-    mass_y = y0 + (y1 - y0) * MASS_RATIO
-    dy = target / 2 - mass_y * scale
-    return scale, dx, dy
-
-
-def place(pts, scale, dx, dy):
-    return [(round(x * scale + dx, 2), round(y * scale + dy, 2)) for x, y in pts]
-
-
-def vector(path, entries, size=108):
-    """VectorDrawable. Cada entrada é (pontos, cor ou 'GRADIENT', alpha)."""
+def drawable(path, size, body, width=None, height=None, viewport=None):
+    """VectorDrawable com o símbolo já posicionado no viewport."""
+    width = width or size
+    height = height or size
+    viewport = viewport or (width, height)
     out = ['<?xml version="1.0" encoding="utf-8"?>',
            '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
-           '    xmlns:aapt="http://schemas.android.com/aapt"',
-           f'    android:width="{size}dp" android:height="{size}dp"',
-           f'    android:viewportWidth="{size}" android:viewportHeight="{size}">']
-    for pts, fill, alpha in entries:
-        if fill == 'GRADIENT':
-            out += [f'    <path android:pathData="{path_data(pts)}">',
-                    '        <aapt:attr name="android:fillColor">',
-                    f'            <gradient android:type="linear" android:startX="{size*0.2:g}" android:startY="{size*0.8:g}"'
-                    f' android:endX="{size*0.8:g}" android:endY="{size*0.2:g}">',
-                    f'                <item android:offset="0" android:color="{SECOND}" />',
-                    f'                <item android:offset="1" android:color="{MAIN}" />',
-                    '            </gradient>',
-                    '        </aapt:attr>',
-                    '    </path>']
-        else:
-            extra = f' android:fillAlpha="{alpha}"' if alpha else ''
-            out.append(f'    <path android:fillColor="{fill}"{extra} android:pathData="{path_data(pts)}" />')
+           f'    android:width="{width:g}dp" android:height="{height:g}dp"',
+           f'    android:viewportWidth="{viewport[0]:g}" android:viewportHeight="{viewport[1]:g}">']
+    out += body
     out.append('</vector>')
     path.write_text('\n'.join(out) + '\n')
 
 
-def symbol(path, entries, width, height, size_w):
-    """Marca solta (sem fundo), na proporção do desenho — usada dentro do app.
-
-    O viewport ganha a altura que falta para o centro de massa cair no meio,
-    pelo mesmo motivo dos ícones: centralizar pela caixa deixa a marca baixa.
-    """
-    altura_marca = BBOX[3] - BBOX[1]
-    massa_do_topo = altura_marca * MASS_RATIO
-    massa_ate_base = altura_marca - massa_do_topo
-    # altura em que a massa cai no meio, com 4% de folga embaixo
-    altura_view = 2 * massa_ate_base * 1.04
-    dy = altura_view / 2 - (BBOX[1] + massa_do_topo)
-    out = ['<?xml version="1.0" encoding="utf-8"?>',
-           '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
-           '    xmlns:aapt="http://schemas.android.com/aapt"',
-           f'    android:width="{size_w}dp" android:height="{size_w * altura_view / width:.2f}dp"',
-           f'    android:viewportWidth="{width}" android:viewportHeight="{altura_view:.1f}">',
-           f'    <group android:translateY="{dy:.2f}">']
-    for pts, fill, alpha in entries:
-        if fill == 'GRADIENT':
-            out += [f'    <path android:pathData="{path_data(pts)}">',
-                    '        <aapt:attr name="android:fillColor">',
-                    f'            <gradient android:type="linear" android:startX="{width*0.25:g}" android:startY="{height*0.85:g}"'
-                    f' android:endX="{width*0.8:g}" android:endY="{height*0.15:g}">',
-                    f'                <item android:offset="0" android:color="{SECOND}" />',
-                    f'                <item android:offset="1" android:color="{MAIN}" />',
-                    '            </gradient>',
-                    '        </aapt:attr>',
-                    '    </path>']
-        else:
-            extra = f' android:fillAlpha="{alpha}"' if alpha else ''
-            out.append(f'        <path android:fillColor="{fill}"{extra} android:pathData="{path_data(pts)}" />')
-    out.append('    </group>')
-    out.append('</vector>')
-    path.write_text('\n'.join(out) + '\n')
+def feather_group(size, pad, fill):
+    """Grupo <group> que põe a pena centrada numa área de `size` dp."""
+    usable = size * (1 - pad)
+    scale = min(usable / VW, usable / VH)
+    dx = (size - VW * scale) / 2 - VX * scale
+    dy = (size - VH * scale) / 2 - VY * scale
+    return [f'    <group android:translateX="{dx:.2f}" android:translateY="{dy:.2f}"'
+            f' android:scaleX="{scale:.5f}" android:scaleY="{scale:.5f}">',
+            f'        <path android:fillColor="{fill}" android:fillType="evenOdd" android:pathData="{PATH}" />',
+            '    </group>']
 
 
-def rsvg(src, dest, size, background=None):
+def rsvg(src, dest, width):
     if not shutil.which('rsvg-convert'):
         sys.exit('rsvg-convert não encontrado (instale librsvg2-bin).')
-    cmd = ['rsvg-convert', '-w', str(size), '-o', str(dest)]
-    if background:
-        cmd += ['-b', background]
-    cmd.append(str(src))
-    subprocess.run(cmd, check=True)
+    subprocess.run(['rsvg-convert', '-w', str(width), '-o', str(dest), str(src)], check=True)
 
 
 def main():
-    out = pathlib.Path(tempfile.mkdtemp(prefix='valky-brand-'))
-    svg = out / 'valky-mark.svg'
-    svg.write_text(SVG)
-
-    for target in ['web/public/valky-mark.svg', 'web/viewer-public/valky-mark.svg']:
-        (ROOT / target).write_text(SVG)
-
-    rsvg(svg, ROOT / 'web/public/valky-mark.png', 1024)
-    rsvg(svg, ROOT / 'web/public/favicon.png', 512)
-    rsvg(svg, ROOT / 'web/public/apple-touch-icon.png', 180, DARK)
-
-    # A splash do Android 12 desenha o ícone dentro de um círculo (240dp sobre
-    # 288dp): a marca precisa caber inteira dentro dele, senão as asas aparecem
-    # cortadas. Por isso o PNG quadrado usa a diagonal do desenho, e não a
-    # largura, como medida de encaixe.
-    square = out / 'valky-mark-square.svg'
-    diagonal = math.hypot(VW, VH)
-    escala = 0.73 * 512 / diagonal
-    largura, altura = VW * escala, VH * escala
-    square.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">'
-                      f'<image x="{(512 - largura) / 2:g}" y="{512 / 2 - altura * MASS_RATIO:g}"'
-                      f' width="{largura:g}" height="{altura:g}" href="{svg}"/></svg>')
-    rsvg(square, ROOT / 'mobile/app/src/main/res/drawable-nodpi/valky_mark.png', 512)
-
+    out = pathlib.Path(tempfile.mkdtemp(prefix='valkyris-brand-'))
     res = ROOT / 'mobile/app/src/main/res/drawable'
-    scale, dx, dy = fit(108, 21)
-    adaptive = [(place(LEFT, scale, dx, dy), 'GRADIENT', None), (place(RIGHT, scale, dx, dy), 'GRADIENT', None),
-                (place(CREASE_LEFT, scale, dx, dy), CREASE, '0.35'), (place(CREASE_RIGHT, scale, dx, dy), CREASE, '0.35'),
-                (place(GEM, scale, dx, dy), GEM_DARK, None), (place(GEM_SHINE, scale, dx, dy), '#FFFFFF', '0.4')]
-    vector(res / 'valky_launcher_foreground.xml', adaptive)
-    vector(res / 'valky_map_marker.xml', adaptive)
 
-    mono = [(place(LEFT, scale, dx, dy), '#FFFFFFFF', None), (place(RIGHT, scale, dx, dy), '#FFFFFFFF', None),
-            (place(GEM, scale, dx, dy), '#FFFFFFFF', None)]
-    vector(res / 'valky_launcher_monochrome.xml', mono)
+    mark = artboard(VW, VH, path_tag(MAIN))
+    (ROOT / 'web/public/valky-mark.svg').write_text(mark)
+    (ROOT / 'web/viewer-public/valky-mark.svg').write_text(mark)
+    # Versão branca para fundo escuro (compartilhamento e telas de login).
+    (ROOT / 'web/public/valky-mark-white.svg').write_text(artboard(VW, VH, path_tag(WHITE)))
 
-    # Ícone legado (Android 7 e anterior): fundo escuro arredondado + marca.
-    vector(res / 'valky_mark_vector.xml',
-           [(place(LEFT, scale, dx, dy), 'GRADIENT', None), (place(RIGHT, scale, dx, dy), 'GRADIENT', None),
-            (place(GEM, scale, dx, dy), GEM_DARK, None), (place(GEM_SHINE, scale, dx, dy), '#FFFFFF', '0.4')])
-    legacy = res / 'valky_mark_vector.xml'
-    body = legacy.read_text().replace(
-        f'    android:viewportWidth="{108}" android:viewportHeight="{108}">',
-        f'    android:viewportWidth="{108}" android:viewportHeight="{108}">\n'
-        f'    <path android:fillColor="{DARK}" android:pathData="M14,0h80a14,14 0 0 1 14,14v80a14,14 0 0 1 -14,14H14A14,14 0 0 1 0,94V14A14,14 0 0 1 14,0Z" />')
-    legacy.write_text(body)
+    tmp = out / 'mark.svg'
+    tmp.write_text(mark)
+    rsvg(tmp, ROOT / 'web/public/valky-mark.png', 1024)
 
-    # Notificação: o sistema mostra este ícone em 24dp na barra de status, então
-    # a marca precisa de uma margem pequena (sem ela encosta nas bordas).
-    nscale, ndx, ndy = fit(108, 10)
-    vector(res / 'ic_notification.xml',
-           [(place(LEFT, nscale, ndx, ndy), '#FFFFFFFF', None), (place(RIGHT, nscale, ndx, ndy), '#FFFFFFFF', None),
-            (place(GEM, nscale, ndx, ndy), '#FFFFFFFF', None)])
+    # Favicon: o símbolo sozinho, transparente, com uma folga pequena.
+    favicon = out / 'favicon.svg'
+    favicon.write_text(artboard(512, 512, path_tag(MAIN, fit(512, 512, 0.10))))
+    rsvg(favicon, ROOT / 'web/public/favicon.png', 512)
 
+    # Apple: o iOS arredonda sozinho; o fundo cheio mantém o símbolo legível.
+    apple = out / 'apple.svg'
+    apple.write_text(artboard(180, 180, path_tag(WHITE, fit(180, 180, 0.34)), BADGE))
+    rsvg(apple, ROOT / 'web/public/apple-touch-icon.png', 180)
+
+    # Ícone adaptativo (Android 8+): fundo roxo cheio e a pena branca na área
+    # segura. Sem ícone legado: o app não roda abaixo do Android 8.
     (res / 'valky_launcher_background.xml').write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
-        f'    <solid android:color="{DARK}" />\n'
+        f'    <solid android:color="{BADGE}" />\n'
         '</shape>\n')
+    drawable(res / 'valky_launcher_foreground.xml', 108, feather_group(108, 0.38, WHITE))
+    drawable(res / 'valky_launcher_monochrome.xml', 108, feather_group(108, 0.38, WHITE))
 
-    symbol(res / 'valky_symbol.xml',
-           [(LEFT, 'GRADIENT', None), (RIGHT, 'GRADIENT', None),
-            (CREASE_LEFT, CREASE, '0.35'), (CREASE_RIGHT, CREASE, '0.35'),
-            (GEM, GEM_DARK, None), (GEM_SHINE, '#FFFFFF', '0.4')], 455, 335, 96)
+    # Notificação: 24dp na barra de status, com pouca margem.
+    drawable(res / 'ic_notification.xml', 24, feather_group(24, 0.12, WHITE))
+
+    # Símbolo solto dentro do app: a proporção real do desenho evita a pena
+    # achatada quando o Compose encaixa no espaço.
+    drawable(res / 'valky_symbol.xml', 96,
+             [f'    <path android:fillColor="{MAIN}" android:fillType="evenOdd" android:pathData="{PATH}" />'],
+             width=96, height=96 * VH / VW, viewport=(VW, VH))
+
+    # Marcador do mapa: a pena dentro de um círculo branco, como um alfinete.
+    drawable(res / 'valky_map_marker.xml', 108,
+             [f'    <path android:fillColor="{WHITE}" android:pathData="M54,2a52,52 0 1,1 0,104a52,52 0 1,1 0,-104Z" />']
+             + feather_group(108, 0.44, MAIN))
+
+    # Splash do Android 12: o sistema desenha o ícone dentro de um círculo
+    # (240dp sobre 288dp), então a pena precisa caber inteira nele.
+    splash = out / 'splash.svg'
+    splash.write_text(artboard(512, 512, path_tag(MAIN, fit(512, 512, 0.36))))
+    rsvg(splash, ROOT / 'mobile/app/src/main/res/drawable-nodpi/valky_mark.png', 512)
 
     shutil.rmtree(out, ignore_errors=True)
     print('ativos da marca gerados')

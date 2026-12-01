@@ -1,18 +1,18 @@
 <resources>
-    <color name="valky_canvas">#F5F3FC</color>
-    <color name="valky_surface">#FBFAFF</color>
-    <color name="widget_surface">#CC1A1726</color>
+    <color name="valky_canvas">#F7F1FD</color>
+    <color name="valky_surface">#FFFCFE</color>
+    <color name="widget_surface">#CC1E0F2A</color>
     <!-- Fundo dos widgets = fundo do app (CanvasDark). -->
-    <color name="widget_surface_solid">#FF14121C</color>
-    <color name="widget_ink">#FFF2F0FA</color>
-    <color name="widget_muted">#FFA9A3BC</color>
-    <color name="widget_signal">#FF806DF8</color>
-    <color name="widget_surface_variant">#FF262231</color>
-    <color name="widget_outline">#FF332E42</color>
-    <color name="widget_secondary_container">#FF2E2775</color>
-    <color name="widget_alarm">#FFFF766E</color>
+    <color name="widget_surface_solid">#FF150A1E</color>
+    <color name="widget_ink">#FFF7EEFB</color>
+    <color name="widget_muted">#FFB7A4C4</color>
+    <color name="widget_signal">#FFC089EA</color>
+    <color name="widget_surface_variant">#FF291537</color>
+    <color name="widget_outline">#FF3A2349</color>
+    <color name="widget_secondary_container">#FF4A1E63</color>
+    <color name="widget_alarm">#FFFF8A80</color>
     <!-- As MESMAS cores dos estados usados na lista de lâmpadas do app. -->
-    <color name="widget_on_secondary_container">#FFE7E2FE</color>
-    <color name="widget_error_container">#FF4C2623</color>
+    <color name="widget_on_secondary_container">#FFF3E3FB</color>
+    <color name="widget_error_container">#FF4A1020</color>
     <color name="widget_on_error_container">#FFFFDAD6</color>
 </resources>

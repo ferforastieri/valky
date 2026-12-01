@@ -44,8 +44,8 @@ test('controles e navegação possuem nomes acessíveis', async () => {
   assert.doesNotMatch(pt, /class="compatibility section"/);
   assert.doesNotMatch(pt, /class="detect section/);
   assert.doesNotMatch(pt, /Sinais que importam/);
-  assert.match(pt, /href="\/valky\/favicon\.png\?v=6"/);
-  assert.match(pt, /href="\/valky\/apple-touch-icon\.png\?v=6"/);
+  assert.match(pt, /href="\/valky\/favicon\.png\?v=7"/);
+  assert.match(pt, /href="\/valky\/apple-touch-icon\.png\?v=8"/);
 });
 
 test('respeita a preferência por movimento reduzido', async () => {

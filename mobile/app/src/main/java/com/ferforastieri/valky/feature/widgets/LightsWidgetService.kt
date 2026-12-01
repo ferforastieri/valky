@@ -12,10 +12,11 @@ import com.ferforastieri.valky.R
  * Lista de lâmpadas do widget. É uma coleção de verdade: a lista rola, então
  * aparecem TODAS as lâmpadas, não só as que caberiam na altura do widget.
  *
- * Cada linha traz dois toques, iguais aos do aplicativo: a lâmpada acende ou
- * apaga e o resto da linha abre a tela da luz. Numa coleção o toque passa pelo
- * modelo do widget (o "fill-in" é combinado com o PendingIntent do conjunto),
- * por isso os dois alvos ficam gravados como extras.
+ * Cada linha traz os toques do aplicativo: a lâmpada acende ou apaga, os
+ * chips de cor e de brilho ajustam na hora e o resto da linha abre a tela da
+ * luz. Numa coleção o toque passa pelo modelo do widget (o "fill-in" é
+ * combinado com o PendingIntent do conjunto), por isso cada alvo fica gravado
+ * como extra.
  */
 class LightsWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = LightsFactory(applicationContext)
@@ -44,7 +45,8 @@ private class LightsFactory(private val context: Context) : RemoteViewsService.R
             R.id.widget_light_state,
             when {
                 !light.online -> context.getString(R.string.widget_light_offline)
-                light.power -> context.getString(R.string.widget_light_on, light.brightness)
+                // No modo colorido o nível é o valor da cor, não o brilho do branco.
+                light.power -> context.getString(R.string.widget_light_on, if (light.mode == "color") light.value else light.brightness)
                 else -> context.getString(R.string.widget_light_off)
             },
         )
@@ -58,12 +60,21 @@ private class LightsFactory(private val context: Context) : RemoteViewsService.R
         )
         row.setViewVisibility(R.id.widget_light_glow, if (on) View.VISIBLE else View.GONE)
         if (on) row.setInt(R.id.widget_light_glow, "setColorFilter", light.color)
+        // O chip mostra a cor atual: tocar nele salta para a próxima cor pronta.
+        row.setInt(
+            R.id.widget_light_color,
+            "setColorFilter",
+            if (light.online) light.color else context.getColor(R.color.widget_muted),
+        )
         row.setTextColor(
             R.id.widget_light_state,
             if (light.online) context.getColor(R.color.widget_muted) else context.getColor(R.color.widget_alarm),
         )
         row.setOnClickFillInIntent(R.id.widget_light_toggle, item(WidgetActionReceiver.ITEM_TOGGLE, light.id))
         row.setOnClickFillInIntent(R.id.widget_light_row, item(WidgetActionReceiver.ITEM_OPEN, light.id))
+        row.setOnClickFillInIntent(R.id.widget_light_color, item(WidgetActionReceiver.ITEM_COLOR_NEXT, light.id))
+        row.setOnClickFillInIntent(R.id.widget_light_dimmer, item(WidgetActionReceiver.ITEM_BRIGHT_DOWN, light.id))
+        row.setOnClickFillInIntent(R.id.widget_light_brighter, item(WidgetActionReceiver.ITEM_BRIGHT_UP, light.id))
         return row
     }
 

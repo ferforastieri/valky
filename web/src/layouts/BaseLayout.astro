@@ -1,7 +1,6 @@
 ---
-import '@fontsource-variable/bricolage-grotesque';
-import '@fontsource-variable/manrope';
-import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource-variable/playfair-display';
+import '@fontsource-variable/dm-sans';
 import '../styles/global.css';
 import type { Locale } from '../content/copy';
 interface Props { locale: Locale; title: string; description: string; }
@@ -78,16 +77,16 @@ const structuredData = {
     <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#14121c" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#F5F3FC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#150a1e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F7F1FD" media="(prefers-color-scheme: light)" />
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang="pt-BR" href={new URL(`${base}pt-BR/${localizedPath}`, Astro.site)} />
     <link rel="alternate" hreflang="en" href={new URL(`${base}en/${localizedPath}`, Astro.site)} />
     <link rel="alternate" hreflang="x-default" href={new URL(`${base}${localizedPath ? `pt-BR/${localizedPath}` : ''}`, Astro.site)} />
     <link rel="sitemap" href={`${base}sitemap-index.xml`} />
-    <link rel="icon" href={`${base}valky-mark.svg?v=7`} type="image/svg+xml" />
-    <link rel="icon" href={`${base}favicon.png?v=6`} type="image/png" sizes="64x64" />
-    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png?v=6`} sizes="180x180" />
+    <link rel="icon" href={`${base}valky-mark.svg?v=8`} type="image/svg+xml" />
+    <link rel="icon" href={`${base}favicon.png?v=7`} type="image/png" sizes="64x64" />
+    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png?v=8`} sizes="180x180" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Valky" />
     <meta property="og:title" content={title} />

@@ -3,6 +3,8 @@ package com.ferforastieri.valky.feature.lights
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,9 +15,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -29,6 +34,7 @@ import com.ferforastieri.valky.R
 import com.ferforastieri.valky.core.design.AnimatedBulbIcon
 import com.ferforastieri.valky.core.design.ValkyBottomSheet
 import com.ferforastieri.valky.core.design.lightTint
+import com.ferforastieri.valky.core.design.warmWhiteColor
 import com.ferforastieri.valky.core.model.*
 import com.ferforastieri.valky.core.design.SkeletonList
 import com.ferforastieri.valky.core.design.ValkySkeleton
@@ -47,7 +53,7 @@ import com.ferforastieri.valky.core.design.ValkySkeleton
                 state.loading->SkeletonList(rows = 4, horizontal = 0.dp, trailing = true)
                 state.lights.isEmpty()->EmptyLighting(admin)
                 else->LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=12.dp,bottom=96.dp)){
-                    items(state.lights,key={it.id}){light->LightCard(light,light.id in state.busy,{vm.control(light.id,LightStatePatch(power=!light.state.power))},{onLight(light.id)},if(admin){{removing=light}}else null,{vm.toggleFavorite(light.id,!light.favorite)},if(admin){{renaming=light}}else null)}
+                    items(state.lights,key={it.id}){light->LightCard(light,light.id in state.busy,{vm.control(light.id,LightStatePatch(power=!light.state.power))},{onLight(light.id)},if(admin){{removing=light}}else null,{vm.toggleFavorite(light.id,!light.favorite)},if(admin){{renaming=light}}else null,{vm.control(light.id,it)})}
                 }
             }
         }
@@ -95,9 +101,10 @@ import com.ferforastieri.valky.core.design.ValkySkeleton
  * o estado é o ícone da lâmpada. Tocar no card abre a página; tocar na lâmpada
  * liga ou desliga.
  */
-@Composable internal fun LightCard(light:LightDevice,busy:Boolean,onPower:()->Unit,onOpen:()->Unit,onRemove:(()->Unit)?,onFavorite:(()->Unit)?=null,onEdit:(()->Unit)?=null){
+@Composable internal fun LightCard(light:LightDevice,busy:Boolean,onPower:()->Unit,onOpen:()->Unit,onRemove:(()->Unit)?,onFavorite:(()->Unit)?=null,onEdit:(()->Unit)?=null,onQuick:((LightStatePatch)->Unit)?=null){
     val on=light.state.power
     Card(onClick=onOpen,colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)){
+        Column(Modifier.fillMaxWidth()){
         Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
             Surface(
                 onClick=onPower,
@@ -128,7 +135,78 @@ import com.ferforastieri.valky.core.design.ValkySkeleton
             onRemove?.let{IconButton(onClick=it){Icon(Lucide.Trash2,stringResource(R.string.remove),tint=MaterialTheme.colorScheme.error)}}
 
         }
+        // Ajuste rápido direto no cartão: cor e brilho sem abrir a página. Some
+        // quando a lâmpada está fora do ar — aí só o estado importa.
+        if(onQuick!=null&&light.state.online&&(light.capabilities.color||light.capabilities.brightness)){
+            LightQuickControls(light,onQuick)
+        }
+        }
     }
+}
+
+/**
+ * Cores prontas do ajuste rápido. São matizes fixos (não a roda inteira) para
+ * caber no cartão e resolver o caso comum em um toque.
+ */
+private val quickHues=listOf(6,32,52,142,196,266,318)
+
+@Composable private fun LightQuickControls(light:LightDevice,onQuick:(LightStatePatch)->Unit){
+    val state=light.state
+    val colorMode=state.mode=="color"
+    // O brilho do modo colorido é o valor da cor; no branco é o brilho normal.
+    val current=if(colorMode)state.color.value else state.brightness
+    var value by remember(light.id){mutableFloatStateOf(current.coerceIn(1,100).toFloat())}
+    // O servidor devolve o novo estado depois do comando: se ele mudou por fora,
+    // o controle acompanha; durante o arrasto o valor local manda.
+    LaunchedEffect(light.id,colorMode,state.brightness,state.color.value){
+        value=(if(colorMode)state.color.value else state.brightness).coerceIn(1,100).toFloat()
+    }
+    val brightnessLabel=stringResource(R.string.light_quick_brightness)
+    fun patch(pct:Int)=if(colorMode)LightStatePatch(power=true,mode="color",color=LightColor(state.color.hue,state.color.saturation.coerceAtLeast(1),pct))
+        else LightStatePatch(power=true,mode="white",brightness=pct)
+    Column(Modifier.fillMaxWidth().padding(start=77.dp,end=16.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
+        if(light.capabilities.color)Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+            QuickDot(
+                color=warmWhiteColor(state.temperatureKelvin.coerceIn(2700,6500)),
+                selected=!colorMode,
+                description=stringResource(R.string.light_quick_white),
+            ){onQuick(LightStatePatch(power=true,mode="white",temperatureKelvin=state.temperatureKelvin))}
+            quickHues.forEach{hue->
+                QuickDot(
+                    color=Color.hsv(hue.toFloat(),.88f,.97f),
+                    selected=colorMode&&kotlin.math.abs(state.color.hue-hue)<=4,
+                    description=stringResource(R.string.light_quick_color_value,hue),
+                ){onQuick(LightStatePatch(power=true,mode="color",color=LightColor(hue,100,(if(colorMode)state.color.value else state.brightness).coerceAtLeast(20))))}
+            }
+        }
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Icon(Lucide.Sun,null,Modifier.size(15.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+            Slider(
+                value=value,
+                onValueChange={value=it},
+                onValueChangeFinished={onQuick(patch(value.toInt().coerceIn(1,100)))},
+                valueRange=1f..100f,
+                modifier=Modifier.weight(1f).height(30.dp).semantics{contentDescription=brightnessLabel},
+                colors=SliderDefaults.colors(
+                    thumbColor=MaterialTheme.colorScheme.secondary,
+                    activeTrackColor=MaterialTheme.colorScheme.secondary,
+                    inactiveTrackColor=MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            )
+            Text("${value.toInt()}%",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.widthIn(min=34.dp))
+        }
+    }
+}
+
+@Composable private fun QuickDot(color:Color,selected:Boolean,description:String,onClick:()->Unit){
+    Box(
+        Modifier.size(26.dp)
+            .clip(CircleShape)
+            .background(color)
+            .border(if(selected)2.dp else 1.dp,if(selected)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,CircleShape)
+            .clickable(onClick=onClick)
+            .semantics{contentDescription=description},
+    )
 }
 
 @Composable private fun LightRegisterSheet(

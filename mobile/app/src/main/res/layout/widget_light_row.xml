@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Uma lâmpada no widget, IDÊNTICA ao cartão da lista do aplicativo:
-     a lâmpada no círculo (secondaryContainer), o nome em negrito e a situação
-     embaixo. Tocar na lâmpada liga/desliga (como no app); tocar no cartão abre
-     a luz. -->
+<!-- Uma lâmpada no widget: a lâmpada no círculo (secondaryContainer), o nome e
+     a situação e, logo abaixo, os ajustes rápidos. Tocar na lâmpada liga ou
+     desliga; tocar no cartão abre a luz; os chips trocam cor e brilho na hora. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_light_row"
@@ -10,64 +9,117 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="8dp"
     android:background="@drawable/widget_light_card"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:paddingStart="10dp"
-    android:paddingTop="10dp"
+    android:paddingTop="9dp"
     android:paddingEnd="14dp"
-    android:paddingBottom="10dp">
-
-    <FrameLayout
-        android:id="@+id/widget_light_toggle"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:layout_marginEnd="13dp"
-        android:background="@drawable/widget_bulb_tile">
-
-        <ImageView
-            android:id="@+id/widget_light_glow"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_gravity="center"
-            android:contentDescription="@null"
-            android:src="@drawable/widget_light_glow"
-            android:visibility="gone"
-            tools:ignore="UseAppTint" />
-
-        <ImageView
-            android:id="@+id/widget_light_bulb"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_gravity="center"
-            android:contentDescription="@null"
-            android:src="@drawable/widget_bulb_off"
-            android:tint="@color/widget_on_secondary_container"
-            tools:ignore="UseAppTint" />
-    </FrameLayout>
+    android:paddingBottom="9dp">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/widget_light_toggle"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="13dp"
+            android:background="@drawable/widget_bulb_tile">
+
+            <ImageView
+                android:id="@+id/widget_light_glow"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_light_glow"
+                android:visibility="gone"
+                tools:ignore="UseAppTint" />
+
+            <ImageView
+                android:id="@+id/widget_light_bulb"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_bulb_off"
+                android:tint="@color/widget_on_secondary_container"
+                tools:ignore="UseAppTint" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_light_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_ink"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_light_state"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Ajuste rápido: um toque troca a cor e o brilho, sem abrir o app. Fica
+         numa linha própria para caber até no widget de duas células. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_light_color"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="@drawable/widget_pill"
+            android:contentDescription="@string/widget_light_color"
+            android:padding="5dp"
+            android:src="@drawable/widget_color_dot"
+            android:tint="@color/widget_on_secondary_container"
+            tools:ignore="UseAppTint" />
 
         <TextView
-            android:id="@+id/widget_light_name"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
+            android:id="@+id/widget_light_dimmer"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_pill"
+            android:contentDescription="@string/widget_light_dimmer"
+            android:gravity="center"
+            android:text="−"
             android:textColor="@color/widget_ink"
             android:textSize="15sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/widget_light_state"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/widget_muted"
-            android:textSize="12sp" />
+            android:id="@+id/widget_light_brighter"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_pill"
+            android:contentDescription="@string/widget_light_brighter"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="@color/widget_ink"
+            android:textSize="15sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

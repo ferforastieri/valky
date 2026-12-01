@@ -18,6 +18,9 @@
     <string name="light_tab_color">Cor</string>
     <string name="light_tab_white">Branco</string>
     <string name="light_brightness">Brilho</string>
+    <string name="light_quick_brightness">Ajuste rápido de brilho</string>
+    <string name="light_quick_white">Luz branca</string>
+    <string name="light_quick_color_value">Cor %1$d graus</string>
     <string name="light_hue_badge">%1$d°</string>
     <string name="light_kelvin_badge">%1$d K</string>
     <string name="light_setup_pending">Conferindo a lâmpada…</string>
@@ -345,6 +348,9 @@
     <string name="widget_light_off">Desligada</string>
     <string name="widget_light_offline">Indisponível</string>
     <string name="widget_light_toggle">Ligar ou desligar</string>
+    <string name="widget_light_brighter">Aumentar o brilho</string>
+    <string name="widget_light_dimmer">Diminuir o brilho</string>
+    <string name="widget_light_color">Trocar a cor</string>
     <string name="light_missing">Esta lâmpada não está mais aqui.</string>
     <string name="light_toggle">Ligar ou desligar</string>
     <string name="widget_camera_title">Câmera</string>

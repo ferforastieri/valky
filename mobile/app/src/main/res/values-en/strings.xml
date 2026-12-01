@@ -20,6 +20,9 @@
     <string name="light_tab_color">Color</string>
     <string name="light_tab_white">White</string>
     <string name="light_brightness">Brightness</string>
+    <string name="light_quick_brightness">Quick brightness</string>
+    <string name="light_quick_white">White light</string>
+    <string name="light_quick_color_value">Color %1$d degrees</string>
     <string name="light_hue_badge">%1$d°</string>
     <string name="light_kelvin_badge">%1$d K</string>
     <string name="light_setup_pending">Checking the bulb…</string>
@@ -345,6 +348,9 @@
     <string name="widget_light_off">Off</string>
     <string name="widget_light_offline">Unavailable</string>
     <string name="widget_light_toggle">Turn on or off</string>
+    <string name="widget_light_brighter">Brighter</string>
+    <string name="widget_light_dimmer">Dimmer</string>
+    <string name="widget_light_color">Change color</string>
     <string name="light_missing">This bulb is no longer here.</string>
     <string name="light_toggle">Turn on or off</string>
     <string name="widget_camera_title">Camera</string>

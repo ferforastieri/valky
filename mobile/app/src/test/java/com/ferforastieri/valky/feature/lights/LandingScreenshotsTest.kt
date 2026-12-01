@@ -118,9 +118,9 @@ class LandingScreenshotsTest {
 
     @androidx.compose.runtime.Composable
     private fun lista() = Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LightCard(lamp("Luz Suíte", true, 30), false, {}, {}, null, {}, {})
-        LightCard(lamp("Sala de TV", true, 205, 40), false, {}, {}, null, {}, {})
-        LightCard(lamp("Sala de Jantar", false, 0, 100), false, {}, {}, null, {}, {})
+        LightCard(lamp("Luz Suíte", true, 30), false, {}, {}, null, {}, {}, {})
+        LightCard(lamp("Sala de TV", true, 205, 40), false, {}, {}, null, {}, {}, {})
+        LightCard(lamp("Sala de Jantar", false, 0, 100), false, {}, {}, null, {}, {}, {})
     }
 
     private fun favoritos() = listOf(

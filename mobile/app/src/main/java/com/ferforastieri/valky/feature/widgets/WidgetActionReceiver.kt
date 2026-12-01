@@ -73,5 +73,8 @@ class WidgetActionReceiver : BroadcastReceiver() {
         /** Toques da linha da lâmpada no widget. */
         const val ITEM_TOGGLE = "toggle"
         const val ITEM_OPEN = "open"
+        const val ITEM_BRIGHT_UP = "bright_up"
+        const val ITEM_BRIGHT_DOWN = "bright_down"
+        const val ITEM_COLOR_NEXT = "color_next"
     }
 }

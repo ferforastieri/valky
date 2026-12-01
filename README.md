@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="web/public/valky-mark.svg" width="112" height="112" alt="Logo do Valky">
+  <img src="web/public/valky-mark.svg" width="132" alt="Logo do Valky">
 </p>
 
 <h1 align="center">Valky</h1>
