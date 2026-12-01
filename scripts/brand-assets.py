@@ -77,7 +77,7 @@ def main():
     save(fitted(logo, 384, 384, 1.0), res / 'drawable-nodpi/valky_symbol.png')
 
     # Ícone adaptativo: fundo escuro oficial + câmera na área segura.
-    save(fitted(logo, 432, 432, 0.64), res / 'drawable-nodpi/valky_launcher_foreground.png')
+    save(fitted(logo, 432, 432, 0.56), res / 'drawable-nodpi/valky_launcher_foreground.png')
     save(fitted(silhouette(logo), 432, 432, 0.62), res / 'drawable-nodpi/valky_launcher_monochrome.png')
     (res / 'drawable/valky_launcher_background.xml').write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -89,7 +89,7 @@ def main():
     save(fitted(silhouette(logo), 96, 96, 0.88), res / 'drawable-nodpi/ic_notification.png')
 
     # Splash: a marca precisa caber no círculo que o Android 12 desenha.
-    save(fitted(logo, 512, 512, 0.66), res / 'drawable-nodpi/valky_mark.png')
+    save(fitted(logo, 512, 512, 0.58), res / 'drawable-nodpi/valky_mark.png')
 
     # Marcador do mapa: a câmera dentro de um círculo branco.
     marker = Image.new('RGBA', (324, 324), (0, 0, 0, 0))
