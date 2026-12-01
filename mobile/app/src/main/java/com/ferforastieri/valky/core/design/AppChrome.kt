@@ -158,7 +158,7 @@ fun FloatingDock(
                         .clickable(onClick = onBrand),
                     contentAlignment = Alignment.Center,
                 ) {
-                    ValkyMark(Modifier.size(31.dp))
+                    ValkyMark(Modifier.size(28.dp))
                 }
             }
             for (index in half until items.size) destination(index)

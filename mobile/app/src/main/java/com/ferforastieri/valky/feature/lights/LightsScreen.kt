@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
@@ -175,22 +176,26 @@ import com.ferforastieri.valky.core.design.ValkySkeleton
                 ){onQuick(LightStatePatch(power=true,mode="color",color=LightColor(hue,100,(if(colorMode)state.color.value else state.brightness).coerceAtLeast(20))))}
             }
         }
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            Icon(Lucide.Sun,null,Modifier.size(15.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
-            Slider(
-                value=value,
-                onValueChange={value=it},
-                onValueChangeFinished={onQuick(patch(value.toInt().coerceIn(1,100)))},
-                valueRange=1f..100f,
-                modifier=Modifier.weight(1f).height(30.dp).semantics{contentDescription=brightnessLabel},
-                colors=SliderDefaults.colors(
-                    thumbColor=MaterialTheme.colorScheme.secondary,
-                    activeTrackColor=MaterialTheme.colorScheme.secondary,
-                    inactiveTrackColor=MaterialTheme.colorScheme.surfaceVariant,
-                ),
-            )
-            Text("${value.toInt()}%",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.widthIn(min=34.dp))
-        }
+        // A barra usa a largura toda do cartão: as bordas ficam na mesma coluna
+        // das cores acima, sem o ícone empurrando o trilho para a direita.
+        val aura=if(colorMode)Color.hsv(state.color.hue.toFloat(),state.color.saturation.coerceIn(1,100)/100f,(value/100f).coerceAtLeast(.25f))
+            else warmWhiteColor(state.temperatureKelvin.coerceIn(2700,6500))
+        GradientBar(
+            brush=Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.surface,aura)),
+            value=((value-1f)/99f).coerceIn(0f,1f),
+            enabled=true,
+            height=34.dp,
+            modifier=Modifier.semantics{contentDescription=brightnessLabel},
+            onChange={fraction->value=1f+fraction*99f},
+            onFinished={onQuick(patch(value.toInt().coerceIn(1,100)))},
+            overlay={
+                Row(Modifier.align(Alignment.CenterStart).padding(start=14.dp),verticalAlignment=Alignment.CenterVertically){
+                    Icon(Lucide.Sun,null,Modifier.size(15.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(6.dp))
+                    Text("${value.toInt()}%",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+        )
     }
 }
 
