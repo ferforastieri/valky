@@ -353,6 +353,11 @@ func reliableDetection(d Detection) bool {
 	if source == "onvif" {
 		return d.Confidence >= .5
 	}
+	if source == "visual_fallback" {
+		// O monitor visual já aplicou o limite de mudança de quadro. Repetir o
+		// corte de áudio aqui (20%) descartaria justamente uma passada rápida.
+		return d.Confidence > 0
+	}
 	minimum := AudioThreshold(d.Type)
 	return d.Confidence >= minimum
 }

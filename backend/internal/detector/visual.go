@@ -11,7 +11,9 @@ import (
 )
 
 // FrameDifference returns the proportion of sampled pixels whose luminance
-// changed materially. Sampling every eighth pixel keeps the fallback cheap.
+// changed materially. Sampling every eighth pixel keeps the scan cheap. Mudanças
+// de quadro inteiro (infravermelho, exposição, câmera sendo movida) não contam
+// como movimento: uma pessoa nunca cobre 80% da imagem.
 func FrameDifference(before, after []byte) (float64, error) {
 	a, _, err := image.Decode(bytes.NewReader(before))
 	if err != nil {
@@ -37,6 +39,9 @@ func FrameDifference(before, after []byte) (float64, error) {
 		}
 	}
 	if samples == 0 {
+		return 0, nil
+	}
+	if float64(changed)/float64(samples) >= .8 {
 		return 0, nil
 	}
 	return float64(changed) / float64(samples), nil

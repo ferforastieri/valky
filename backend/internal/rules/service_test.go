@@ -146,7 +146,9 @@ func TestSimpleRuleTriggersOnceWithoutUserTuning(t *testing.T) {
 		}
 		d := Detection{CameraID: "cam", Type: kind, Confidence: .9, OccurredAt: now}
 		if kind == "motion" {
-			d.Confidence = .25
+			// Passada rápida: o limite de 4% já foi aplicado pelo monitor, então
+			// a pontuação chega baixa e mesmo assim precisa casar com a regra.
+			d.Confidence = .05
 			d.Metadata = map[string]any{"source": "visual_fallback"}
 		}
 		matched, err := s.Match(context.Background(), d)

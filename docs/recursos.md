@@ -15,10 +15,12 @@ O que o Valky faz e como usar cada parte.
 
 | Tipo | Fonte | Observações |
 | --- | --- | --- |
-| Movimento | Eventos ONVIF ou análise visual | Câmeras sem eventos ONVIF usam comparação de quadros do stream interno. |
+| Movimento | Eventos ONVIF e análise visual | O servidor compara quadros do stream interno a cada ~1 segundo, mesmo em câmeras com eventos ONVIF. |
 | Movimento persistente em região | Análise visual | Delimita uma área da imagem, com duração mínima e fração mínima de pixels alterados. |
 | Pessoa | Eventos ONVIF | Depende do que a câmera anuncia. |
 | Áudio | sherpa-onnx no backend | Onze tipos no catálogo: choro de bebê, choro ou soluço, grito, vidro quebrando, alarme de fumaça, alarme de incêndio, sirene, campainha, batida, latido e tosse. |
+
+**Movimento sem região.** A regra de **Movimento** sem região aceita tanto eventos ONVIF da câmera quanto a análise do servidor: a cada ~1 segundo o backend compara quadros do stream interno e dispara quando pelo menos 4% da imagem muda, com um evento por passagem (sem repetir enquanto a pessoa continua no quadro). Mudanças em 80% ou mais da imagem inteira são ignoradas para não alertar em troca de infravermelho ou exposição.
 
 **Região de movimento.** Selecione **Movimento**, habilite **Movimento persistente em uma região** e arraste sobre a imagem para delimitar o berço ou outra área. A região usa coordenadas relativas à imagem e precisa medir pelo menos 5% da largura e da altura. O servidor analisa quadros novos do RTSP, inclusive em câmeras com eventos ONVIF; só alterações dentro da região contam e eventos genéricos ONVIF não satisfazem regras com região. A comparação usa luminância e amostragem espacial, com intervalo de cerca de 2 segundos mais o tempo de captura — não é análise contínua de todos os quadros, então movimentos entre amostras podem passar despercebidos. Uma amostra sem movimento, falha na captura ou intervalo maior que 12 segundos reinicia a contagem; mudanças em 80% ou mais da imagem inteira também reiniciam, para reduzir alertas de troca de infravermelho/exposição (isso pode omitir movimentos reais que ocupem quase toda a imagem).
 

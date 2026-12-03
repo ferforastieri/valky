@@ -18,7 +18,7 @@ O buffer de vídeo fica em RAM: um único volume tmpfs (`recording-buffer`, 384 
 - O tmpfs pode usar swap sob pressão de memória (a opção `noswap` foi recusada no LXC de produção). Acompanhe memória e swap.
 - O buffer desaparece quando o volume é desmontado ou o host reinicia; os clipes já salvos em `/data/events` permanecem. Após reiniciar, aguarde o buffer acumular vídeo antes de pedir clipes recentes.
 
-Como reduzir consumo: remova câmeras sem uso, evite deixar o painel aberto com vídeo ao vivo (o perfil de navegador transcodifica e usa CPU só enquanto há espectador) e lembre que regras de região criam um processo de captura por amostra, a cada ~2 segundos. Acompanhe com `docker stats` e o uso do buffer após dez minutos, principalmente ao adicionar câmeras.
+Como reduzir consumo: remova câmeras sem uso, evite deixar o painel aberto com vídeo ao vivo (o perfil de navegador transcodifica e usa CPU só enquanto há espectador) e lembre que regras de movimento (com ou sem região) criam um processo de captura por amostra — a cada ~1 segundo sem região e ~2 segundos com região. Acompanhe com `docker stats` e o uso do buffer após dez minutos, principalmente ao adicionar câmeras.
 
 Validação: verifique o healthcheck do backend, os caminhos prontos no MediaMTX e a exportação de um MP4 recente. Dentro do MediaMTX, `df -h /data/recordings` deve mostrar tmpfs com limite de 384 MiB. Na instalação com uma câmera, o buffer em disco ocupava aproximadamente 86 MiB; após a mudança para RAM, vídeo e exportação foram verificados e o MediaMTX reportou zero gravações de bloco durante a observação — o que comprova a remoção do I/O de disco nessa amostra, não uma economia elétrica em watts.
 
@@ -54,7 +54,7 @@ docker compose logs -f mediamtx
 
 **Stream.** No MediaMTX existem três caminhos por câmera: `camera-<id>-source` (fonte RTSP), `camera-<id>` (stream normalizado que o app usa) e `camera-<id>-browser` (perfil sob demanda do navegador). Vídeo que não abre quase sempre é a porta `8189` UDP/TCP bloqueada ou um endereço errado em `VALKY_WEBRTC_HOSTS`. Valide com `RTCPeerConnection.getStats()`: `connected` e `framesDecoded` aumentando. O painel só mostra "Ao vivo" após o evento `playing`.
 
-**Detecção.** Regras de região analisam quadros a cada ~2 segundos; movimentos entre amostras podem passar. Teste com movimentos conhecidos, com a visão noturna real, e confirme que a câmera está fixa (PTZ automático invalida a região). Para áudio, veja as pontuações em `audio_decisions` e o motivo da decisão:
+**Detecção.** Regras de movimento sem região analisam quadros a cada ~1 segundo; com região, a cada ~2 segundos. Movimentos entre amostras podem passar, mas uma passada rápida costuma cair em pelo menos um quadro. Teste com movimentos conhecidos, com a visão noturna real, e confirme que a câmera está fixa (PTZ automático invalida a região). Para áudio, veja as pontuações em `audio_decisions` e o motivo da decisão:
 
 ```sql
 SELECT window_end,

@@ -9,7 +9,7 @@ Como o Valky funciona por dentro: componentes, fluxos, volumes, dados e onde fic
 | Backend Go | Único processo de aplicação. Fala HTTPS em `:8443`, serve a API, o painel em `/app/` e o contrato em `/openapi.yaml`. Concentra domínio, autenticação, regras, persistência e integração com os demais serviços. |
 | MediaMTX 1.15.4 | Servidor de mídia interno. Puxa o RTSP da câmera, publica o stream normalizado, negocia WHEP/WebRTC e grava o buffer rolante. API em `:9997`, RTSP em `:8554`, WebRTC/WHEP em `:8889` e reprodução em `:9996`, todos internos. |
 | FFmpeg | Roda dentro do MediaMTX (transcodificação do áudio para Opus e perfil de navegador) e dentro da imagem do backend (snapshots). |
-| Detectores | Eventos ONVIF da câmera, movimento visual em região e áudio contínuo com o Zipformer int8 do sherpa-onnx (`2024-04-15`), incluído na imagem. |
+| Detectores | Eventos ONVIF da câmera, movimento visual (quadro inteiro e região) e áudio contínuo com o Zipformer int8 do sherpa-onnx (`2024-04-15`), incluído na imagem. |
 | App Android | Cliente principal: câmeras, regras, eventos, luzes, TVs, localização, widgets, notificações e alarmes. |
 | Painel web | Consulta servida pelo backend em `/app/`: câmeras, últimos 200 eventos, família, áreas, regras e informações do servidor. |
 

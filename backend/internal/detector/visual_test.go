@@ -45,3 +45,26 @@ func TestRegionDifferenceIgnoresOutsideAndLighting(t *testing.T) {
 		t.Fatal("accepted corrupt frame")
 	}
 }
+
+func TestFrameDifferenceDetectsSmallMotionAndIgnoresGlobalChange(t *testing.T) {
+	before := visualFrame(t, image.Rectangle{})
+	for _, v := range []struct {
+		name   string
+		rect   image.Rectangle
+		motion bool
+	}{
+		{"small subject", image.Rect(20, 20, 70, 90), true},
+		{"IR switch", image.Rect(0, 0, 160, 160), false},
+		{"quiet", image.Rectangle{}, false},
+	} {
+		t.Run(v.name, func(t *testing.T) {
+			score, err := FrameDifference(before, visualFrame(t, v.rect))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (score >= .04) != v.motion {
+				t.Fatalf("score %f", score)
+			}
+		})
+	}
+}

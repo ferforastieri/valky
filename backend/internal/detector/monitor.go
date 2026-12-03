@@ -11,6 +11,11 @@ import (
 	"github.com/ferforastieri/valky/backend/internal/rules"
 )
 
+// visualMotionThreshold é a fração mínima do quadro que precisa mudar para
+// valer como movimento quando a regra não tem região. Baixo o bastante para
+// pegar uma pessoa passando e alto o bastante para ignorar ruído de vídeo.
+const visualMotionThreshold = .04
+
 type CameraLister interface {
 	List(context.Context) ([]camera.Camera, error)
 	Get(context.Context, string) (camera.Camera, camera.Credentials, error)
@@ -100,8 +105,12 @@ func (m *Monitor) monitorCamera(ctx context.Context, cam camera.Camera) {
 func (m *Monitor) monitorVisual(ctx context.Context, cameraID string, fallback bool) {
 	var previous []byte
 	var previousAt time.Time
+	// Borda de subida do movimento: um evento por passagem, sem repetir a cada
+	// quadro enquanto a pessoa continua no enquadramento.
+	motionActive := false
 	for ctx.Err() == nil {
 		var regionRules []rules.Rule
+		plainMotion := false
 		if m.Rules != nil {
 			all, err := m.Rules.List(ctx, cameraID)
 			if err != nil {
@@ -113,27 +122,44 @@ func (m *Monitor) monitorVisual(ctx context.Context, cameraID string, fallback b
 				continue
 			}
 			for _, r := range all {
+				if !r.Enabled {
+					continue
+				}
 				// Regras de região continuam amostrando fora do horário para
 				// manter o histórico; o horário só restringe o alarme.
-				if r.Enabled && r.Motion != nil {
+				if r.Motion != nil {
 					regionRules = append(regionRules, r)
+				} else if hasDetector(r.DetectorTypes, "motion") {
+					// Regra de movimento sem região: o servidor analisa os
+					// quadros mesmo quando a câmera anuncia eventos ONVIF.
+					plainMotion = true
 				}
 			}
 		}
-		if !fallback && len(regionRules) == 0 {
+		watch := fallback || plainMotion
+		if !watch && len(regionRules) == 0 {
 			previous = nil
 			if !wait(ctx, 2*time.Second) {
 				return
 			}
 			continue
 		}
+		// Com regra de movimento sem região, uma passada rápida não pode cair
+		// entre duas amostras: o intervalo cai para 1 s.
+		interval := 2 * time.Second
+		if plainMotion {
+			interval = time.Second
+		}
 		frame, err := m.Media.MonitoringFrame(ctx, cameraID)
 		now := time.Now().UTC()
 		if err == nil && len(previous) > 0 && now.Sub(previousAt) <= rules.MaxMotionSampleGap {
-			if fallback {
+			if watch {
 				score, scoreErr := FrameDifference(previous, frame)
-				if scoreErr == nil && score >= .12 {
-					m.submit(ctx, rules.Detection{CameraID: cameraID, Type: "motion", Confidence: score, OccurredAt: now, Metadata: map[string]any{"source": "visual_fallback"}})
+				if scoreErr == nil {
+					if score >= visualMotionThreshold && !motionActive {
+						m.submit(ctx, rules.Detection{CameraID: cameraID, Type: "motion", Confidence: score, OccurredAt: now, Metadata: map[string]any{"source": "visual_fallback", "changedFraction": score}})
+					}
+					motionActive = score >= visualMotionThreshold/2
 				}
 			}
 			for _, r := range regionRules {
@@ -145,6 +171,7 @@ func (m *Monitor) monitorVisual(ctx context.Context, cameraID string, fallback b
 			}
 		} else {
 			// Failed/missing frames never count as evidence of continuing motion.
+			motionActive = false
 			for _, r := range regionRules {
 				m.submitRegion(ctx, cameraID, r, 0, now)
 			}
@@ -155,7 +182,7 @@ func (m *Monitor) monitorVisual(ctx context.Context, cameraID string, fallback b
 		} else {
 			previous = nil
 		}
-		if !wait(ctx, 2*time.Second) {
+		if !wait(ctx, interval) {
 			return
 		}
 	}
@@ -181,6 +208,15 @@ func (m *Monitor) stopAll() {
 	for _, cancel := range m.running {
 		cancel()
 	}
+}
+
+func hasDetector(types []string, want string) bool {
+	for _, kind := range types {
+		if kind == want {
+			return true
+		}
+	}
+	return false
 }
 
 func wait(ctx context.Context, duration time.Duration) bool {
