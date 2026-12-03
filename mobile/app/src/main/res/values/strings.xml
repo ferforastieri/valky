@@ -164,7 +164,7 @@
     <string name="app_version">Valky · v%1$s</string>
     <string name="copyright_owner">© 2026 Fernando Forastieri</string>
     <string name="record_media">Salvar snapshot e clipe</string>
-    <string name="send_notification">Enviar notificação persistente</string>
+    <string name="send_notification">Enviar notificação</string>
     <string name="media_retention">Retenção de mídia</string>
     <string name="retention_summary">%1$d dias ou %2$d GB</string>
     <string name="retention_description">Escolha por quanto tempo e quanto espaço os snapshots e clipes podem ocupar. O primeiro limite atingido será aplicado.</string>

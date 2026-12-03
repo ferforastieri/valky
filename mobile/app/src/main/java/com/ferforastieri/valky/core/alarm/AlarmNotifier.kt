@@ -102,6 +102,17 @@ class AlarmNotifier @Inject constructor(@param:ApplicationContext private val co
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val open = if (opensCamera && cameraId.isNotBlank()) cameraIntent else eventIntent
+        // Descartar a notificação (arrasto ou "limpar") precisa atualizar o
+        // resumo do grupo e, no alarme, parar o som.
+        val dismissIntent = PendingIntent.getBroadcast(
+            context,
+            eventId.hashCode() + 3,
+            Intent(context, NotificationDismissReceiver::class.java)
+                .putExtra("eventId", eventId)
+                .putExtra("alarm", alarm)
+                .putExtra("notificationId", eventId.hashCode()),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val manager = context.getSystemService(NotificationManager::class.java)
         val canUseFullScreen = !alarm || Build.VERSION.SDK_INT < 34 || manager.canUseFullScreenIntent()
         val notification = NotificationCompat.Builder(context, channel)
@@ -112,8 +123,11 @@ class AlarmNotifier @Inject constructor(@param:ApplicationContext private val co
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
-            .setOngoing(true)
-            .setAutoCancel(false)
+            // Só a notificação de localização (serviço em primeiro plano) é
+            // persistente; eventos e alarmes podem ser dispensados.
+            .setOngoing(false)
+            .setAutoCancel(!alarm)
+            .setDeleteIntent(dismissIntent)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(if (alarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_EVENT)
             .setNumber(1)
@@ -133,7 +147,6 @@ class AlarmNotifier @Inject constructor(@param:ApplicationContext private val co
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                     )
                     addAction(0, context.getString(R.string.silence), silence)
-                    setDeleteIntent(silence)
                 }
             }
             .build()
@@ -174,32 +187,39 @@ class AlarmNotifier @Inject constructor(@param:ApplicationContext private val co
         return id
     }
 
-    private fun updateBadge() {
-        if (Build.VERSION.SDK_INT < 23) return
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val manager = context.getSystemService(NotificationManager::class.java)
-        val count = manager.activeNotifications.count {
-            it.id != SUMMARY_ID && it.notification.group == EVENT_GROUP
-        }
-        if (count == 0) {
-            NotificationManagerCompat.from(context).cancel(SUMMARY_ID)
-            return
-        }
-        val summary = NotificationCompat.Builder(context, EVENTS)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(context.getString(R.string.pending_alerts))
-            .setGroup(EVENT_GROUP)
-            .setGroupSummary(true)
-            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
-            .setNumber(count)
-            .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
-            .setOnlyAlertOnce(true)
-            .build()
-        NotificationManagerCompat.from(context).notify(SUMMARY_ID, summary)
-    }
+    private fun updateBadge() = refreshBadge(context)
 
     companion object {
+        /**
+         * Recalcula o resumo do grupo a partir das notificações ativas. O
+         * [excludeId] cobre o toque em "dispensar": o sistema avisa antes de a
+         * notificação sair da lista e o resumo ficaria com a contagem velha.
+         */
+        fun refreshBadge(context: Context, excludeId: Int? = null) {
+            if (Build.VERSION.SDK_INT < 23) return
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val count = manager.activeNotifications.count {
+                it.id != SUMMARY_ID && it.notification.group == EVENT_GROUP && it.id != excludeId
+            }
+            if (count == 0) {
+                NotificationManagerCompat.from(context).cancel(SUMMARY_ID)
+                return
+            }
+            val summary = NotificationCompat.Builder(context, EVENTS)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(context.getString(R.string.pending_alerts))
+                .setGroup(EVENT_GROUP)
+                .setGroupSummary(true)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                .setNumber(count)
+                .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
+                .setOnlyAlertOnce(true)
+                .build()
+            NotificationManagerCompat.from(context).notify(SUMMARY_ID, summary)
+        }
+
         // Channel settings are immutable after creation, so the IDs carry a
         // version. Bumping it forces Android to recreate the channels with the
         // current importance, sound and vibration instead of the values cached
