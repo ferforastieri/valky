@@ -38,6 +38,7 @@ import com.ferforastieri.valky.BuildConfig
 import com.ferforastieri.valky.core.alarm.AlarmNotifier
 import com.ferforastieri.valky.core.design.ColorTokens
 import com.ferforastieri.valky.core.design.ValkyBottomSheet
+import com.ferforastieri.valky.core.model.FeatureSettings
 import com.ferforastieri.valky.core.model.RetentionSettings
 import com.google.zxing.BarcodeFormat
 import com.journeyapps.barcodescanner.BarcodeEncoder
@@ -46,15 +47,19 @@ import com.composables.icons.lucide.Battery
 import com.composables.icons.lucide.Bell
 import com.composables.icons.lucide.BellRing
 import com.composables.icons.lucide.BellOff
+import com.composables.icons.lucide.Camera
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Database
 import com.composables.icons.lucide.Languages
+import com.composables.icons.lucide.Lightbulb
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Moon
 import com.composables.icons.lucide.MapPin
 import com.composables.icons.lucide.ShieldCheck
+import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Smartphone
 import com.composables.icons.lucide.Sun
+import com.composables.icons.lucide.Tv
 import com.composables.icons.lucide.UserPlus
 import com.ferforastieri.valky.feature.people.LocationTrackingService
 import androidx.compose.foundation.shape.CircleShape
@@ -74,6 +79,8 @@ fun SettingsScreen(main: MainViewModel, viewModel: SettingsViewModel = hiltViewM
     val retention by viewModel.retention.collectAsStateWithLifecycle()
     val pushConfiguration by viewModel.pushConfiguration.collectAsStateWithLifecycle()
     val access by viewModel.access.collectAsStateWithLifecycle()
+    val featureSettings by viewModel.features.collectAsStateWithLifecycle()
+    val featureControls by viewModel.controls.collectAsStateWithLifecycle()
     val batteryUnrestricted = context.getSystemService(android.os.PowerManager::class.java)
         .isIgnoringBatteryOptimizations(context.packageName)
     var showUsers by remember { mutableStateOf(false) }
@@ -86,6 +93,7 @@ fun SettingsScreen(main: MainViewModel, viewModel: SettingsViewModel = hiltViewM
     var showTheme by remember { mutableStateOf(false) }
     var showRetention by remember { mutableStateOf(false) }
     var showAccess by remember { mutableStateOf(false) }
+    var showControls by remember { mutableStateOf(false) }
     val notificationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         permissionRefresh++
     }
@@ -170,6 +178,10 @@ fun SettingsScreen(main: MainViewModel, viewModel: SettingsViewModel = hiltViewM
             viewModel.clearAccessError()
             showAccess = true
         },
+        onControls = {
+            showControls = true
+            viewModel.refreshFeatures()
+        },
         onSignOut = main::signOut,
     )
     if (showUsers && admin) UserManagementSheet(managedUsers, usersError, usersBusy, { viewModel.saveUser(it) }, { viewModel.saveUser(it, true) }, { showUsers = false })
@@ -228,6 +240,18 @@ fun SettingsScreen(main: MainViewModel, viewModel: SettingsViewModel = hiltViewM
             onDismiss = { if (!access.busy) showAccess = false },
         )
     }
+    if (showControls) {
+        FeatureControlsSheet(
+            admin = admin,
+            settings = featureSettings,
+            loading = featureControls.loading,
+            saving = featureControls.saving,
+            error = featureControls.error,
+            onToggle = viewModel::setFeature,
+            onRetry = viewModel::refreshFeatures,
+            onDismiss = { if (!featureControls.saving) showControls = false },
+        )
+    }
 }
 
 @Composable
@@ -247,6 +271,7 @@ fun SettingsContent(
     onRetention: () -> Unit = {},
     accessConfigured: Boolean = false,
     onAccess: () -> Unit = {},
+    onControls: () -> Unit = {},
     onSignOut: () -> Unit = {},
 ) {
     Column(
@@ -269,6 +294,12 @@ fun SettingsContent(
             stringResource(R.string.permissions),
             stringResource(R.string.permissions_summary, permissionsReady, permissionsTotal),
         ) { onPermissions() }
+        SettingsCard(
+            Lucide.SlidersHorizontal,
+            stringResource(R.string.feature_controls),
+            stringResource(R.string.feature_controls_summary),
+            onClick = onControls,
+        )
         SettingsCard(
             Lucide.ShieldCheck,
             stringResource(R.string.cloudflare_access),
@@ -303,6 +334,123 @@ fun SettingsContent(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun FeatureControlsSheet(
+    admin: Boolean,
+    settings: FeatureSettings?,
+    loading: Boolean,
+    saving: Boolean,
+    error: String?,
+    onToggle: (String, Boolean) -> Unit,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ValkyBottomSheet(
+        title = stringResource(R.string.feature_controls),
+        onDismiss = onDismiss,
+        dismissEnabled = !saving,
+    ) {
+        FeatureControlsContent(
+            admin = admin,
+            settings = settings,
+            loading = loading,
+            saving = saving,
+            error = error,
+            onToggle = onToggle,
+            onRetry = onRetry,
+        )
+    }
+}
+
+@Composable
+internal fun FeatureControlsContent(
+    admin: Boolean,
+    settings: FeatureSettings?,
+    loading: Boolean,
+    saving: Boolean,
+    error: String?,
+    onToggle: (String, Boolean) -> Unit,
+    onRetry: () -> Unit,
+) {
+    if (settings == null) {
+        if (loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.feature_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Text(stringResource(R.string.feature_load_error), color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onRetry) { Text(stringResource(R.string.feature_retry)) }
+        }
+        return
+    }
+    val hint = stringResource(if (admin) R.string.feature_admin_hint else R.string.feature_personal_hint)
+    if (admin) {
+        FeatureSection(stringResource(R.string.feature_system_section))
+        FeatureControlRow(Lucide.Lightbulb, stringResource(R.string.feature_lights), settings.lights, hint, !saving) { onToggle("lights", it) }
+        FeatureControlRow(Lucide.Tv, stringResource(R.string.feature_tv), settings.tv, hint, !saving) { onToggle("tv", it) }
+        FeatureControlRow(Lucide.Camera, stringResource(R.string.feature_camera), settings.camera, hint, !saving) { onToggle("camera", it) }
+        Spacer(Modifier.height(14.dp))
+        FeatureSection(stringResource(R.string.feature_admin_section))
+        FeatureControlRow(Lucide.MapPin, stringResource(R.string.feature_location), settings.location, hint, !saving) { onToggle("location", it) }
+        FeatureControlRow(Lucide.Bell, stringResource(R.string.feature_notifications), settings.notifications, hint, !saving) { onToggle("notifications", it) }
+        FeatureControlRow(Lucide.AlarmClock, stringResource(R.string.feature_alerts), settings.alerts, hint, !saving) { onToggle("alerts", it) }
+    } else {
+        FeatureSection(stringResource(R.string.feature_personal_section))
+        FeatureControlRow(Lucide.MapPin, stringResource(R.string.feature_location), settings.personal.location, hint, !saving) { onToggle("location", it) }
+        FeatureControlRow(Lucide.Bell, stringResource(R.string.feature_notifications), settings.personal.notifications, hint, !saving) { onToggle("notifications", it) }
+        FeatureControlRow(Lucide.AlarmClock, stringResource(R.string.feature_alerts), settings.personal.alerts, hint, !saving) { onToggle("alerts", it) }
+    }
+    if (error != null) {
+        Spacer(Modifier.height(10.dp))
+        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = onRetry, enabled = !saving) { Text(stringResource(R.string.feature_retry)) }
+    }
+    if (saving) {
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.feature_saving), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun FeatureSection(title: String) {
+    Text(
+        title,
+        modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun FeatureControlRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    checked: Boolean,
+    hint: String,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = MaterialTheme.shapes.small, color = ColorTokens.BrandTile) {
+                Icon(icon, null, Modifier.padding(9.dp).size(21.dp), tint = ColorTokens.OnBrandTile)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Medium)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(10.dp))
+            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
         }
     }
 }

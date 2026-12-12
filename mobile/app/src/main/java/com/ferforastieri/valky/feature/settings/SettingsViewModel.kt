@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ferforastieri.valky.R
 import com.ferforastieri.valky.core.action.MobileActionGate
+import com.ferforastieri.valky.core.model.FeatureFlags
+import com.ferforastieri.valky.core.model.PersonalFeatures
 import com.ferforastieri.valky.core.model.RetentionSettings
 import com.ferforastieri.valky.core.network.ValkyApi
 import com.ferforastieri.valky.core.network.ValkyRepository
@@ -43,6 +45,12 @@ data class CloudflareAccessState(
     val error: String? = null,
 )
 
+data class FeatureControlsState(
+    val loading: Boolean = true,
+    val saving: Boolean = false,
+    val error: String? = null,
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val api: ValkyApi,
@@ -76,9 +84,13 @@ class SettingsViewModel @Inject constructor(
     val pushConfiguration = _pushConfiguration.asStateFlow()
     private val _access = MutableStateFlow(CloudflareAccessState())
     val access = _access.asStateFlow()
+    val features = api.featureSettings
+    private val _controls = MutableStateFlow(FeatureControlsState())
+    val controls = _controls.asStateFlow()
 
     init {
         refreshAccess()
+        refreshFeatures()
         viewModelScope.launch {
             runCatching { api.retention() }
                 .onSuccess { _retention.value = RetentionState(value = it, loading = false) }
@@ -93,6 +105,54 @@ class SettingsViewModel @Inject constructor(
                 .onSuccess { _pushConfiguration.value = PushConfigurationState(configured = it.configured, loading = false) }
                 // Do not block the application while the server is temporarily unreachable.
                 .onFailure { _pushConfiguration.value = PushConfigurationState(configured = true, loading = false) }
+        }
+    }
+
+    fun refreshFeatures() {
+        _controls.value = _controls.value.copy(loading = true, error = null)
+        viewModelScope.launch {
+            runCatching { api.featureSettings() }
+                .onSuccess { _controls.value = FeatureControlsState(loading = false) }
+                .onFailure { _controls.value = FeatureControlsState(loading = false, error = it.message) }
+        }
+    }
+
+    /**
+     * O administrador grava as seis chaves mestre; o membro grava apenas as três
+     * preferências pessoais. A tela nunca espera a rede para refletir o toque.
+     */
+    fun setFeature(key: String, enabled: Boolean) {
+        if (_controls.value.saving) return
+        val current = api.featureSettings.value ?: return
+        _controls.value = _controls.value.copy(saving = true, error = null)
+        viewModelScope.launch {
+            try {
+                val admin = sessions.get()?.admin == true
+                runCatching {
+                    if (admin) {
+                        api.saveFeatureFlags(
+                            FeatureFlags(
+                                lights = if (key == "lights") enabled else current.lights,
+                                tv = if (key == "tv") enabled else current.tv,
+                                camera = if (key == "camera") enabled else current.camera,
+                                location = if (key == "location") enabled else current.location,
+                                notifications = if (key == "notifications") enabled else current.notifications,
+                                alerts = if (key == "alerts") enabled else current.alerts,
+                            ),
+                        )
+                    } else {
+                        api.savePersonalFeatures(
+                            PersonalFeatures(
+                                location = if (key == "location") enabled else current.personal.location,
+                                notifications = if (key == "notifications") enabled else current.personal.notifications,
+                                alerts = if (key == "alerts") enabled else current.personal.alerts,
+                            ),
+                        )
+                    }
+                }.onFailure { _controls.value = _controls.value.copy(error = it.message) }
+            } finally {
+                _controls.value = _controls.value.copy(saving = false)
+            }
         }
     }
 

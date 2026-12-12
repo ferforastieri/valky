@@ -15,7 +15,10 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +48,11 @@ class ValkyApi(
     val permissionsLoaded: kotlinx.coroutines.flow.StateFlow<Boolean> = _permissionsLoaded
     private val _permissions = kotlinx.coroutines.flow.MutableStateFlow(SessionPermissions())
     val permissions: kotlinx.coroutines.flow.StateFlow<SessionPermissions> = _permissions
+    // As chaves ficam no mesmo lugar para a navegação e as configurações verem
+    // a mesma resposta, inclusive depois de uma alteração feita na folha.
+    private val _featureSettings = MutableStateFlow<FeatureSettings?>(null)
+    val featureSettings: StateFlow<FeatureSettings?> = _featureSettings.asStateFlow()
+    fun clearFeatureSettings() { _featureSettings.value = null }
     fun clearPermissions() { _permissions.value = SessionPermissions(); _permissionsLoaded.value = false }
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
     private val _notices = MutableSharedFlow<ApiNotice>(extraBufferCapacity = 32)
@@ -356,6 +364,14 @@ class ValkyApi(
     suspend fun triggerServerUpdate(): ServerUpdateAck = post("/system/update", emptyMap<String, String>(), announceBackend = true)
 
     suspend fun retention(): RetentionSettings = get("/settings/retention")
+
+    suspend fun featureSettings(): FeatureSettings = get<FeatureSettings>("/settings/features").also { _featureSettings.value = it }
+
+    suspend fun saveFeatureFlags(value: FeatureFlags): FeatureSettings =
+        put<FeatureSettings, FeatureFlags>("/settings/features", value, announceBackend = true).also { _featureSettings.value = it }
+
+    suspend fun savePersonalFeatures(value: PersonalFeatures): FeatureSettings =
+        put<FeatureSettings, PersonalFeatures>("/settings/features/personal", value).also { _featureSettings.value = it }
 
     suspend fun locationAlerts(): AlertPresentation = get("/settings/location-alerts")
 

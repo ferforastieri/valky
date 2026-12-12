@@ -40,6 +40,7 @@ class MainViewModel @Inject constructor(
     val previousServer: String get() = sessions.savedBase()
     val permissions = api.permissions
     val permissionsLoaded = api.permissionsLoaded
+    val features = api.featureSettings
     private val _pairingLink = MutableStateFlow<Uri?>(null)
     val pairingLink = _pairingLink.asStateFlow()
     val notices = api.notices
@@ -76,6 +77,10 @@ class MainViewModel @Inject constructor(
     val theme = preferences.theme.stateIn(viewModelScope, SharingStarted.Eagerly, "system")
     val language = preferences.language.stateIn(viewModelScope, SharingStarted.Eagerly, "system")
 
+    init {
+        if (_paired.value) viewModelScope.launch { runCatching { api.featureSettings() } }
+    }
+
     fun acceptPairingLink(uri: Uri?) {
         if (_paired.value || uri?.scheme != "valky" || uri.host != "pair") return
         val url = uri.getQueryParameter("url").orEmpty()
@@ -105,7 +110,7 @@ class MainViewModel @Inject constructor(
         if (_refreshing.value) return
         _refreshing.value = true
         viewModelScope.launch {
-            try { repository.refreshAll() } finally { _refreshing.value = false }
+            try { repository.refreshAll(); runCatching { api.featureSettings() } } finally { _refreshing.value = false }
         }
     }
 
@@ -141,7 +146,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 runCatching { api.login(base, com.ferforastieri.valky.core.model.LoginRequest(password, android.os.Build.MODEL, userName.trim(), Locale.getDefault().toLanguageTag(), username.trim(), setupToken.trim()), bootstrap, sessions.savedFingerprint(base), accessFor(base, accessToken)) }
-                    .onSuccess { sessions.save(Session(base, it.token, fingerprint = sessions.savedFingerprint(base), admin = it.admin)); cloudflareAccess.bindTo(base, accessToken); _admin.value = it.admin; _paired.value = true; runCatching { api.sessionPermissions() }; push.registerCurrent(); checkForUpdates(force = true) }
+                    .onSuccess { sessions.save(Session(base, it.token, fingerprint = sessions.savedFingerprint(base), admin = it.admin)); cloudflareAccess.bindTo(base, accessToken); _admin.value = it.admin; _paired.value = true; runCatching { api.sessionPermissions() }; runCatching { api.featureSettings() }; push.registerCurrent(); checkForUpdates(force = true) }
                     .onFailure { _error.value = it.message }
             } finally {
                 _connecting.value = false
@@ -158,7 +163,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 runCatching { api.pair(url, fingerprint, com.ferforastieri.valky.core.model.PairRequest(code, android.os.Build.MODEL, userName.trim(), Locale.getDefault().toLanguageTag(), username.trim(), password), accessFor(url, accessToken)) }
-                    .onSuccess { sessions.save(Session(url, it.token, fingerprint, it.admin)); cloudflareAccess.bindTo(url, accessToken); _admin.value = it.admin; _paired.value = true; _pairingLink.value = null; runCatching { api.sessionPermissions() }; push.registerCurrent(); checkForUpdates(force = true) }
+                    .onSuccess { sessions.save(Session(url, it.token, fingerprint, it.admin)); cloudflareAccess.bindTo(url, accessToken); _admin.value = it.admin; _paired.value = true; _pairingLink.value = null; runCatching { api.sessionPermissions() }; runCatching { api.featureSettings() }; push.registerCurrent(); checkForUpdates(force = true) }
                     .onFailure { _error.value = it.message }
             } finally {
                 _connecting.value = false
@@ -182,7 +187,7 @@ class MainViewModel @Inject constructor(
         return false
     }
 
-    fun signOut() { sessions.clear(); com.ferforastieri.valky.feature.people.LocationTrackingService.stop(context); api.clearPermissions(); _pairingLink.value = null; _admin.value = false; _paired.value = false; _updateInfo.value = null; _updating.value = false; _updateMessage.value = null; lastUpdateCheck = 0L }
+    fun signOut() { sessions.clear(); com.ferforastieri.valky.feature.people.LocationTrackingService.stop(context); api.clearPermissions(); api.clearFeatureSettings(); _pairingLink.value = null; _admin.value = false; _paired.value = false; _updateInfo.value = null; _updating.value = false; _updateMessage.value = null; lastUpdateCheck = 0L }
 
     fun refreshPushRegistration() {
         val current = sessions.get() ?: return

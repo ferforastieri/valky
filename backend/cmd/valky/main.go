@@ -27,6 +27,7 @@ import (
 	appcrypto "github.com/ferforastieri/valky/backend/internal/crypto"
 	"github.com/ferforastieri/valky/backend/internal/detector"
 	"github.com/ferforastieri/valky/backend/internal/event"
+	"github.com/ferforastieri/valky/backend/internal/features"
 	"github.com/ferforastieri/valky/backend/internal/light"
 	"github.com/ferforastieri/valky/backend/internal/media"
 	"github.com/ferforastieri/valky/backend/internal/notify"
@@ -86,6 +87,7 @@ func main() {
 	apiServer.SetUpdates(updates.New(version, cfg.ReleaseAPI))
 	apiServer.SetUpdater(updater.New(os.Getenv("VALKY_UPDATER_SOCKET"), os.Getenv("VALKY_UPDATER_TOKEN")))
 	apiServer.SetPreferences(preferencesService)
+	apiServer.SetFeatures(features.New(db))
 	trackingService := tracking.New(db)
 	apiServer.SetTracking(trackingService)
 	apiServer.SetLights(lightService)
