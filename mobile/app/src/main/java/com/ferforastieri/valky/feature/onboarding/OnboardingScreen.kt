@@ -12,8 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ferforastieri.valky.MainViewModel
+import com.ferforastieri.valky.R
 import com.ferforastieri.valky.core.design.ValkyMark
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -31,6 +33,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
     // Código que o instalador imprime. Só é exigido quando o servidor define
     // VALKY_SETUP_TOKEN; em instalações antigas o campo fica vazio e funciona.
     var setupCode by remember { mutableStateOf("") }
+    var accessToken by remember { mutableStateOf("") }
     val error by viewModel.error.collectAsStateWithLifecycle()
     val connecting by viewModel.connecting.collectAsStateWithLifecycle()
     val initialized by viewModel.authInitialized.collectAsStateWithLifecycle()
@@ -58,11 +61,31 @@ fun OnboardingScreen(viewModel: MainViewModel) {
             }
         }
         error?.let { /* errors surface as a toast */ }
+        HorizontalDivider()
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.cloudflare_access), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.cloudflare_access_optional_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedTextField(
+            value = accessToken,
+            onValueChange = { accessToken = it },
+            label = { Text(stringResource(R.string.cloudflare_access_token)) },
+            placeholder = { Text(stringResource(R.string.cloudflare_access_token_placeholder)) },
+            singleLine = false,
+            maxLines = 3,
+            visualTransformation = PasswordVisualTransformation(),
+            enabled = !connecting,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Button(onClick = {
             when {
-                invitation != null -> viewModel.registerAccount(username, password, name)
-                initialized == null -> viewModel.inspectServer(url)
-                else -> viewModel.login(url, password, initialized == false, name, username, setupCode)
+                invitation != null -> viewModel.registerAccount(username, password, name, accessToken)
+                initialized == null -> viewModel.inspectServer(url, accessToken)
+                else -> viewModel.login(url, password, initialized == false, name, username, setupCode, accessToken)
             }
         }, enabled = !connecting && url.isNotBlank() && (initialized == null || username.isNotBlank() && password.isNotEmpty() && (!firstAccess || name.isNotBlank() && password == confirmation && password.toByteArray().size in 12..72)), modifier = Modifier.fillMaxWidth()) {
             Text(if (initialized == null) "Continuar" else if (firstAccess) "Criar conta" else "Entrar")

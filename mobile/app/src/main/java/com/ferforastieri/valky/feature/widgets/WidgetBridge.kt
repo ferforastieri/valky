@@ -15,6 +15,7 @@ import com.ferforastieri.valky.core.model.LightDevice
 import com.ferforastieri.valky.core.model.LightStatePatch
 import com.ferforastieri.valky.core.model.RemoteDevice
 import com.ferforastieri.valky.core.network.ValkyApi
+import com.ferforastieri.valky.core.security.CloudflareAccessStore
 import com.ferforastieri.valky.core.security.SessionStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -99,7 +100,12 @@ internal object WidgetBridge {
     fun api(context: Context): ValkyApi {
         val app = context.applicationContext
         val store = SessionStore(app)
-        return ValkyApi(store::get)
+        val access = CloudflareAccessStore(app)
+        return ValkyApi(
+            session = store::get,
+            cloudflare = { access.get() },
+            accessRejectedMessage = app.getString(com.ferforastieri.valky.R.string.cloudflare_access_rejected),
+        )
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(STORE, Context.MODE_PRIVATE)

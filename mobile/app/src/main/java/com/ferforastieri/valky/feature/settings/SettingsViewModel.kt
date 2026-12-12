@@ -1,13 +1,19 @@
 package com.ferforastieri.valky.feature.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ferforastieri.valky.R
 import com.ferforastieri.valky.core.action.MobileActionGate
 import com.ferforastieri.valky.core.model.RetentionSettings
 import com.ferforastieri.valky.core.network.ValkyApi
 import com.ferforastieri.valky.core.network.ValkyRepository
 import com.ferforastieri.valky.core.push.FcmRegistration
+import com.ferforastieri.valky.core.security.CloudflareAccess
+import com.ferforastieri.valky.core.security.CloudflareAccessStore
+import com.ferforastieri.valky.core.security.SessionStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,12 +37,21 @@ data class PushConfigurationState(
     val saving: Boolean = false,
 )
 
+data class CloudflareAccessState(
+    val configured: Boolean = false,
+    val busy: Boolean = false,
+    val error: String? = null,
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val api: ValkyApi,
     private val repository: ValkyRepository,
     private val actionGate: MobileActionGate,
     private val push: FcmRegistration,
+    private val sessions: SessionStore,
+    private val cloudflareAccess: CloudflareAccessStore,
+    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val _users = MutableStateFlow<List<com.ferforastieri.valky.core.model.ManagedUser>>(emptyList())
     val users = _users.asStateFlow()
@@ -59,8 +74,11 @@ class SettingsViewModel @Inject constructor(
     val retention = _retention.asStateFlow()
     private val _pushConfiguration = MutableStateFlow(PushConfigurationState())
     val pushConfiguration = _pushConfiguration.asStateFlow()
+    private val _access = MutableStateFlow(CloudflareAccessState())
+    val access = _access.asStateFlow()
 
     init {
+        refreshAccess()
         viewModelScope.launch {
             runCatching { api.retention() }
                 .onSuccess { _retention.value = RetentionState(value = it, loading = false) }
@@ -111,6 +129,77 @@ class SettingsViewModel @Inject constructor(
 
     fun clearInvitation() {
         _invitation.value = InvitationState()
+    }
+
+    fun refreshAccess() {
+        val base = sessions.get()?.baseUrl ?: sessions.savedBase()
+        val configured = base.isNotBlank() && cloudflareAccess.getFor(base) != null
+        _access.value = _access.value.copy(configured = configured)
+    }
+
+    fun clearAccessError() {
+        _access.value = _access.value.copy(error = null)
+    }
+
+    fun saveAccess(token: String) {
+        if (_access.value.busy) return
+        val base = sessions.get()?.baseUrl ?: sessions.savedBase()
+        val trimmed = token.trim()
+        if (base.isBlank()) {
+            _access.value = _access.value.copy(error = context.getString(R.string.cloudflare_access_invalid_token))
+            return
+        }
+        if (CloudflareAccess.parseServiceToken(trimmed) == null) {
+            _access.value = _access.value.copy(error = context.getString(R.string.cloudflare_access_invalid_token))
+            return
+        }
+        _access.value = _access.value.copy(busy = true, error = null)
+        viewModelScope.launch {
+            try {
+                runCatching { api.authStatus(base, sessions.savedFingerprint(base), CloudflareAccess(base, trimmed)) }
+                    .onSuccess {
+                        cloudflareAccess.save(base, trimmed)
+                        _access.value = CloudflareAccessState(configured = true)
+                        api.notify(context.getString(R.string.cloudflare_access_saved), true)
+                    }
+                    .onFailure { error ->
+                        _access.value = _access.value.copy(busy = false, error = error.message)
+                    }
+            } finally {
+                if (_access.value.busy) _access.value = _access.value.copy(busy = false)
+            }
+        }
+    }
+
+    fun testAccess() {
+        if (_access.value.busy) return
+        val base = sessions.get()?.baseUrl ?: sessions.savedBase()
+        val saved = base.takeIf { it.isNotBlank() }?.let(cloudflareAccess::getFor)
+        if (saved == null) {
+            _access.value = _access.value.copy(error = context.getString(R.string.cloudflare_access_not_configured))
+            return
+        }
+        _access.value = _access.value.copy(busy = true, error = null)
+        viewModelScope.launch {
+            try {
+                runCatching { api.authStatus(base, sessions.savedFingerprint(base), saved) }
+                    .onSuccess {
+                        _access.value = _access.value.copy(busy = false, configured = true)
+                        api.notify(context.getString(R.string.cloudflare_access_accepted), true)
+                    }
+                    .onFailure { error ->
+                        _access.value = _access.value.copy(busy = false, error = error.message)
+                    }
+            } finally {
+                if (_access.value.busy) _access.value = _access.value.copy(busy = false)
+            }
+        }
+    }
+
+    fun removeAccess() {
+        cloudflareAccess.clear()
+        _access.value = CloudflareAccessState(configured = false)
+        api.notify(context.getString(R.string.cloudflare_access_removed), true)
     }
 
     fun saveRetention(value: RetentionSettings, onSuccess: () -> Unit) {
