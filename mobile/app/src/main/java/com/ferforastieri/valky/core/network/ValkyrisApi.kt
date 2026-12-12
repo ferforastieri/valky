@@ -4,6 +4,7 @@ import android.net.Uri
 import android.util.Base64
 import com.ferforastieri.valky.BuildConfig
 import com.ferforastieri.valky.core.model.*
+import com.ferforastieri.valky.core.security.CloudflareAccess
 import com.ferforastieri.valky.core.security.Session
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -36,7 +37,10 @@ data class ApiNotice(val message: String, val success: Boolean)
 
 class ValkyApi(
     private val session: () -> Session?,
+    private val cloudflare: () -> CloudflareAccess? = { null },
+    private val accessRejectedMessage: String = "Cloudflare Access rejected the token.",
 ) {
+    private val accessInterceptor = CloudflareAccessInterceptor(cloudflare)
     private val _permissionsLoaded = kotlinx.coroutines.flow.MutableStateFlow(false)
     val permissionsLoaded: kotlinx.coroutines.flow.StateFlow<Boolean> = _permissionsLoaded
     private val _permissions = kotlinx.coroutines.flow.MutableStateFlow(SessionPermissions())
@@ -75,6 +79,7 @@ class ValkyApi(
         .writeTimeout(30, TimeUnit.SECONDS)
         .callTimeout(90, TimeUnit.SECONDS)
         .pingInterval(20, TimeUnit.SECONDS)
+        .addInterceptor(accessInterceptor)
         .withPinning(fingerprint)
         .build()
 
@@ -92,6 +97,7 @@ class ValkyApi(
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .writeTimeout(0, TimeUnit.MILLISECONDS)
             .pingInterval(20, TimeUnit.SECONDS)
+            .addInterceptor(accessInterceptor)
             .withPinning(it)
             .build()
     }
@@ -115,6 +121,13 @@ class ValkyApi(
             return client(fingerprint).let { http ->
                 val response = request(http)
                 val raw = response.bodyAsText()
+                if (isAccessBlocked(response, raw)) {
+                    throw ApiException(
+                        accessRejectedMessage,
+                        response.status.value,
+                        technicalMessage = accessRejectedMessage,
+                    )
+                }
                 val envelope = runCatching { json.decodeFromString<ApiEnvelope<T>>(raw) }.getOrElse { decodeError ->
                     val fallback = response.headers[HEADER_MESSAGE].orEmpty().ifBlank {
                         raw.ifBlank { "${response.status.value} ${response.status.description}" }
@@ -200,25 +213,28 @@ class ValkyApi(
         }
     }
 
-    suspend fun authStatus(baseUrl: String, fingerprint: String = ""): AuthStatus = execute(fingerprint) {
+    suspend fun authStatus(baseUrl: String, fingerprint: String = "", access: CloudflareAccess? = null): AuthStatus = execute(fingerprint) {
         it.get(baseUrl.trimEnd('/') + "/api/v1/auth/status") {
             header(HttpHeaders.AcceptLanguage, Locale.getDefault().toLanguageTag())
+            applyAccess(access)
         }
     }
 
-    suspend fun login(baseUrl: String, request: LoginRequest, bootstrap: Boolean = false, fingerprint: String = ""): PairResponse = execute(fingerprint) {
+    suspend fun login(baseUrl: String, request: LoginRequest, bootstrap: Boolean = false, fingerprint: String = "", access: CloudflareAccess? = null): PairResponse = execute(fingerprint) {
         it.post(baseUrl.trimEnd('/') + if (bootstrap) "/api/v1/admin/bootstrap" else "/api/v1/login") {
             header(HttpHeaders.AcceptLanguage, Locale.getDefault().toLanguageTag())
             contentType(ContentType.Application.Json)
             setBody(request)
+            applyAccess(access)
         }
     }
 
-    suspend fun pair(baseUrl: String, fingerprint: String, request: PairRequest): PairResponse = execute(fingerprint) {
+    suspend fun pair(baseUrl: String, fingerprint: String, request: PairRequest, access: CloudflareAccess? = null): PairResponse = execute(fingerprint) {
         it.post(baseUrl.trimEnd('/') + "/api/v1/pair") {
             header(HttpHeaders.AcceptLanguage, Locale.getDefault().toLanguageTag())
             contentType(ContentType.Application.Json)
             setBody(request)
+            applyAccess(access)
         }
     }
 
@@ -526,8 +542,25 @@ class ValkyApi(
                 .header("Accept-Language", Locale.getDefault().toLanguageTag())
                 .build()
             mediaHttpClient().newCall(request).execute().use { response ->
+                val contentType = response.header("Content-Type").orEmpty()
+                val accessExpected = cloudflare() != null ||
+                    response.request.header(CloudflareAccess.HEADER_CLIENT_ID) != null
+                if (accessExpected && contentType.contains("text/html", ignoreCase = true)) {
+                    throw ApiException(accessRejectedMessage, response.code, technicalMessage = accessRejectedMessage)
+                }
                 if (!response.isSuccessful) {
                     val raw = response.body.string()
+                    if (
+                        accessExpected &&
+                        isAccessBody(
+                            response.code,
+                            response.header("Location").orEmpty(),
+                            contentType,
+                            raw,
+                        )
+                    ) {
+                        throw ApiException(accessRejectedMessage, response.code, technicalMessage = accessRejectedMessage)
+                    }
                     throw localizedError(raw, response.code)
                 }
                 response.body.bytes()
@@ -566,6 +599,35 @@ class ValkyApi(
 
     private fun publishBackend(message: String, success: Boolean) {
         _notices.tryEmit(ApiNotice(message = message, success = success))
+    }
+
+    private fun HttpRequestBuilder.applyAccess(access: CloudflareAccess?) {
+        access?.headers()?.forEach { (name, value) -> header(name, value) }
+    }
+
+    /**
+     * O Cloudflare Access responde com redirecionamento para a tela dele,
+     * HTML ou 401/403 sem o envelope JSON da API.
+     */
+    private fun isAccessBlocked(response: HttpResponse, raw: String): Boolean {
+        val sentAccess = response.call.request.headers[CloudflareAccess.HEADER_CLIENT_ID] != null
+        if (!sentAccess && cloudflare() == null) return false
+        return isAccessBody(
+            response.status.value,
+            response.headers[HttpHeaders.Location].orEmpty(),
+            response.headers[HttpHeaders.ContentType].orEmpty(),
+            raw,
+        )
+    }
+
+    private fun isAccessBody(status: Int, location: String, contentType: String, raw: String): Boolean {
+        if (location.contains("cloudflareaccess.com", ignoreCase = true)) return true
+        if (contentType.contains("text/html", ignoreCase = true)) return true
+        if (raw.trimStart().startsWith("<")) return true
+        if (status == 401 || status == 403) {
+            return runCatching { json.decodeFromString<ApiEnvelope<JsonElement>>(raw) }.isFailure
+        }
+        return false
     }
 
     private fun localizedError(raw: String, status: Int? = null, cause: Throwable? = null) =

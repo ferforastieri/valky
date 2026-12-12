@@ -9,6 +9,8 @@ import com.ferforastieri.valky.core.model.UpdateInfo
 import com.ferforastieri.valky.core.network.ValkyApi
 import com.ferforastieri.valky.core.preferences.AppPreferences
 import com.ferforastieri.valky.core.push.FcmRegistration
+import com.ferforastieri.valky.core.security.CloudflareAccess
+import com.ferforastieri.valky.core.security.CloudflareAccessStore
 import com.ferforastieri.valky.core.security.Session
 import com.ferforastieri.valky.core.security.SessionStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,6 +31,7 @@ class MainViewModel @Inject constructor(
     private val api: ValkyApi,
     private val repository: com.ferforastieri.valky.core.network.ValkyRepository,
     private val sessions: SessionStore,
+    private val cloudflareAccess: CloudflareAccessStore,
     private val preferences: AppPreferences,
     private val push: FcmRegistration,
     private val actionGate: MobileActionGate,
@@ -83,9 +86,9 @@ class MainViewModel @Inject constructor(
         }
     }
     fun cancelInvitation() { _pairingLink.value = null; resetAuthStatus() }
-    fun registerAccount(username: String, password: String, name: String) {
+    fun registerAccount(username: String, password: String, name: String, accessToken: String = "") {
         val uri = _pairingLink.value ?: return
-        pair(uri.getQueryParameter("url").orEmpty(), uri.getQueryParameter("code").orEmpty(), uri.getQueryParameter("fingerprint").orEmpty(), name, username, password)
+        pair(uri.getQueryParameter("url").orEmpty(), uri.getQueryParameter("code").orEmpty(), uri.getQueryParameter("fingerprint").orEmpty(), name, username, password, accessToken)
     }
     fun acceptLaunch(uri: Uri?, eventId: String?, cameraId: String? = null, section: String? = null) {
         acceptPairingLink(uri)
@@ -111,15 +114,16 @@ class MainViewModel @Inject constructor(
     fun sectionOpened() { _pendingSection.value = null }
     fun resetAuthStatus() { _authInitialized.value = null; _error.value = null }
 
-    fun inspectServer(url: String) {
+    fun inspectServer(url: String, accessToken: String = "") {
         val base = url.trim().replace(Regex("/+$"), "")
         if (!base.startsWith("https://")) { _error.value = "Use um endereço HTTPS válido."; return }
+        if (!validAccessToken(accessToken)) return
         if (!actionGate.tryAcquire()) return
         _connecting.value = true
         _error.value = null
         viewModelScope.launch {
             try {
-                runCatching { api.authStatus(base, sessions.savedFingerprint(base)) }.onSuccess { _authInitialized.value = it.initialized }.onFailure { _error.value = it.message }
+                runCatching { api.authStatus(base, sessions.savedFingerprint(base), accessFor(base, accessToken)) }.onSuccess { _authInitialized.value = it.initialized }.onFailure { _error.value = it.message }
             } finally {
                 _connecting.value = false
                 actionGate.release()
@@ -127,16 +131,17 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun login(url: String, password: String, bootstrap: Boolean, userName: String, username: String, setupToken: String = "") {
+    fun login(url: String, password: String, bootstrap: Boolean, userName: String, username: String, setupToken: String = "", accessToken: String = "") {
         val base = url.trim().replace(Regex("/+$"), "")
         if (!base.startsWith("https://") || password.isBlank()) { _error.value = "Use um endereço HTTPS e informe seu usuário e senha."; return }
+        if (!validAccessToken(accessToken)) return
         if (!actionGate.tryAcquire()) return
         _connecting.value = true
         _error.value = null
         viewModelScope.launch {
             try {
-                runCatching { api.login(base, com.ferforastieri.valky.core.model.LoginRequest(password, android.os.Build.MODEL, userName.trim(), Locale.getDefault().toLanguageTag(), username.trim(), setupToken.trim()), bootstrap, sessions.savedFingerprint(base)) }
-                    .onSuccess { sessions.save(Session(base, it.token, fingerprint = sessions.savedFingerprint(base), admin = it.admin)); _admin.value = it.admin; _paired.value = true; runCatching { api.sessionPermissions() }; push.registerCurrent(); checkForUpdates(force = true) }
+                runCatching { api.login(base, com.ferforastieri.valky.core.model.LoginRequest(password, android.os.Build.MODEL, userName.trim(), Locale.getDefault().toLanguageTag(), username.trim(), setupToken.trim()), bootstrap, sessions.savedFingerprint(base), accessFor(base, accessToken)) }
+                    .onSuccess { sessions.save(Session(base, it.token, fingerprint = sessions.savedFingerprint(base), admin = it.admin)); cloudflareAccess.bindTo(base, accessToken); _admin.value = it.admin; _paired.value = true; runCatching { api.sessionPermissions() }; push.registerCurrent(); checkForUpdates(force = true) }
                     .onFailure { _error.value = it.message }
             } finally {
                 _connecting.value = false
@@ -145,20 +150,36 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun pair(url: String, code: String, fingerprint: String, userName: String, username: String, password: String) {
+    private fun pair(url: String, code: String, fingerprint: String, userName: String, username: String, password: String, accessToken: String = "") {
+        if (!validAccessToken(accessToken)) return
         if (!actionGate.tryAcquire()) return
         _connecting.value = true
         _error.value = null
         viewModelScope.launch {
             try {
-                runCatching { api.pair(url, fingerprint, com.ferforastieri.valky.core.model.PairRequest(code, android.os.Build.MODEL, userName.trim(), Locale.getDefault().toLanguageTag(), username.trim(), password)) }
-                    .onSuccess { sessions.save(Session(url, it.token, fingerprint, it.admin)); _admin.value = it.admin; _paired.value = true; _pairingLink.value = null; runCatching { api.sessionPermissions() }; push.registerCurrent(); checkForUpdates(force = true) }
+                runCatching { api.pair(url, fingerprint, com.ferforastieri.valky.core.model.PairRequest(code, android.os.Build.MODEL, userName.trim(), Locale.getDefault().toLanguageTag(), username.trim(), password), accessFor(url, accessToken)) }
+                    .onSuccess { sessions.save(Session(url, it.token, fingerprint, it.admin)); cloudflareAccess.bindTo(url, accessToken); _admin.value = it.admin; _paired.value = true; _pairingLink.value = null; runCatching { api.sessionPermissions() }; push.registerCurrent(); checkForUpdates(force = true) }
                     .onFailure { _error.value = it.message }
             } finally {
                 _connecting.value = false
                 actionGate.release()
             }
         }
+    }
+
+    /** Token digitado no onboarding ou o já salvo para este servidor. */
+    private fun accessFor(baseUrl: String, token: String): CloudflareAccess? =
+        token.trim().takeIf { it.isNotBlank() }?.let { CloudflareAccess(baseUrl.trimEnd('/'), it) }
+            ?: cloudflareAccess.getFor(baseUrl)
+
+    /** Um token colado pela metade precisa de erro claro, não de falha de rede. */
+    private fun validAccessToken(token: String): Boolean {
+        val trimmed = token.trim()
+        if (trimmed.isBlank() || CloudflareAccess.parseServiceToken(trimmed) != null) return true
+        val message = context.getString(R.string.cloudflare_access_invalid_token)
+        _error.value = message
+        api.notify(message, false)
+        return false
     }
 
     fun signOut() { sessions.clear(); com.ferforastieri.valky.feature.people.LocationTrackingService.stop(context); api.clearPermissions(); _pairingLink.value = null; _admin.value = false; _paired.value = false; _updateInfo.value = null; _updating.value = false; _updateMessage.value = null; lastUpdateCheck = 0L }
