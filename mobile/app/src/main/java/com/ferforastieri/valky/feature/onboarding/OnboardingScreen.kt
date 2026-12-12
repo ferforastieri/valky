@@ -70,7 +70,17 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        PasswordField(accessToken, { accessToken = it }, stringResource(R.string.cloudflare_access_token), !connecting)
+        OutlinedTextField(
+            value = accessToken,
+            onValueChange = { accessToken = it },
+            label = { Text(stringResource(R.string.cloudflare_access_token)) },
+            placeholder = { Text(stringResource(R.string.cloudflare_access_token_placeholder)) },
+            singleLine = false,
+            maxLines = 3,
+            visualTransformation = PasswordVisualTransformation(),
+            enabled = !connecting,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Button(onClick = {
             when {
                 invitation != null -> viewModel.registerAccount(username, password, name, accessToken)
