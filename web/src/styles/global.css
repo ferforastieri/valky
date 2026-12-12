@@ -2886,3 +2886,334 @@ body {
   border: 0;
   border-top: 1px solid var(--line);
 }
+
+/* ==========================================================================
+   Valkyris visual parity
+   Tokens from ValkyrisTheme.kt: Canvas #F7F2FC / #090610, Surface #FFFDFE /
+   #140A1D, Ink #1B0A2A / #F6EEFB, Signal #A32FE0 / #D08BF5, Alarm #DC4A44 /
+   #FF8A80. Inter in every label and the 12 / 16 / 24 / 28 radius scale.
+   ========================================================================== */
+:root {
+  --r-12: 12px;
+  --r-16: 16px;
+  --r-24: 24px;
+  --r-28: 28px;
+  --r-pill: 999px;
+  --soft-shadow: 0 10px 28px rgba(27, 10, 42, 0.07);
+  --card-shadow: 0 18px 45px rgba(27, 10, 42, 0.08);
+  --mono: "Inter Variable", system-ui, sans-serif;
+  --shadow: var(--card-shadow);
+}
+:root[data-theme="dark"] {
+  --alarm: #ff8a80;
+  --soft-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+  --card-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --alarm: #ff8a80;
+    --soft-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+    --card-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+  }
+}
+
+/* Tipografia do app: Inter, títulos semibold e entrelinha curta. */
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+h1 {
+  font-size: clamp(2.65rem, 5.2vw, 4.6rem);
+  line-height: 1.04;
+}
+h2 {
+  font-size: clamp(2rem, 3.7vw, 3rem);
+  line-height: 1.08;
+}
+h3 {
+  font-size: 1.2rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.hero h1 {
+  font-size: clamp(2.9rem, 5.6vw, 4.8rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.docs-hero h1 {
+  font-size: clamp(2.6rem, 4.6vw, 4rem);
+  font-weight: 600;
+}
+.docs-heading h2 {
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
+}
+.lede {
+  font-size: clamp(1.05rem, 1.35vw, 1.2rem);
+  line-height: 1.55;
+}
+.eyebrow {
+  font: 600 0.72rem/1.2 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.eyebrow > span {
+  border-radius: var(--r-pill);
+}
+.trust-row {
+  width: fit-content;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font: 600 0.72rem/1.3 var(--display);
+  box-shadow: var(--soft-shadow);
+}
+
+/* Botões pill e tiles de ícone do app. */
+.button {
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: var(--r-pill);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.button.dark {
+  background: var(--signal);
+  color: #fff;
+}
+:root[data-theme="dark"] .button.dark {
+  color: #20062e;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] .button.dark {
+    color: #20062e;
+  }
+}
+.button.quiet {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.icon-button,
+.copy-command {
+  border-radius: var(--r-12);
+}
+.principle-icon,
+.overview-icon,
+.flow-icon,
+.stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-12);
+  background: color-mix(in srgb, var(--signal) 14%, var(--surface));
+  color: var(--signal);
+  box-shadow: none;
+}
+.docs-heading > svg {
+  border-radius: var(--r-12);
+  background: color-mix(in srgb, var(--signal) 14%, var(--surface));
+  color: var(--signal);
+}
+
+/* Cards 24, sheets 28 e sombras suaves. */
+.principle-grid article,
+.app-assurances article,
+.compat-card,
+.terminal,
+.steps article,
+.faq details,
+.faq details:first-child,
+.faq details:first-child + details,
+.docs-status,
+.check-list li,
+.docs-note,
+.config-table,
+.endpoint-list,
+.architecture-flow article,
+.diagnostic-grid article {
+  border-radius: var(--r-24);
+}
+.steps article,
+.faq details,
+.faq details:first-child,
+.faq details:first-child + details {
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--soft-shadow);
+}
+.faq details {
+  margin-top: 10px;
+}
+.docs-status,
+.docs-toc {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-24);
+  background: var(--surface);
+  box-shadow: var(--soft-shadow);
+}
+.docs-toc {
+  top: 104px;
+}
+.docs-code {
+  border-radius: var(--r-16);
+}
+.docs-code code,
+.config-table code,
+.endpoint-list code,
+pre,
+code {
+  font-family: ui-monospace, "SFMono-Regular", "Cascadia Mono", monospace;
+}
+.docs-status span,
+.docs-status a,
+.docs-toc > p,
+.docs-toc a span,
+.docs-heading span,
+.architecture-flow small,
+.endpoint-head a,
+.endpoint-list small,
+.endpoint-list .method {
+  font-family: var(--display);
+}
+
+/* Moldura dos celulares e capturas: 28 por fora, 24 por dentro. */
+.hero-phone {
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-28);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.hero-phone img {
+  border-radius: var(--r-24);
+}
+.app-capture {
+  padding: 8px;
+  border-radius: var(--r-28);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.app-capture img {
+  border-radius: var(--r-16);
+}
+.app-capture figcaption,
+.app-capture .capture-caption {
+  font: 600 0.72rem var(--display);
+}
+.carousel-arrow {
+  border-radius: var(--r-12);
+}
+.carousel-dots button {
+  border-radius: var(--r-pill);
+}
+
+/* Dock flutuante com a mesma superfície e o mesmo destaque do app. */
+.floating-dock {
+  border-radius: var(--r-28);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+  box-shadow: var(--card-shadow);
+}
+.dock-link {
+  border-radius: var(--r-16);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.floating-dock .dock-link[aria-current="page"] {
+  background: color-mix(in srgb, var(--signal) 14%, var(--surface));
+  color: var(--signal);
+}
+.dock-identity small {
+  font-family: var(--display);
+}
+
+/* Chips e estados vazios/esqueleto também seguem o app. */
+.overview-strip em {
+  border-radius: var(--r-pill);
+  font-family: var(--display);
+}
+.empty {
+  padding: 34px 24px;
+  border: 1px dashed color-mix(in srgb, var(--line) 90%, var(--signal));
+  border-radius: var(--r-24);
+  background: var(--surface);
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  min-height: 14px;
+  border-radius: var(--r-12);
+  background: color-mix(in srgb, var(--line) 55%, var(--surface));
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 70%, transparent), transparent);
+  animation: valky-skeleton 1.4s ease-in-out infinite;
+}
+@keyframes valky-skeleton {
+  to { transform: translateX(100%); }
+}
+
+@media (max-width: 620px) {
+  .hero h1 {
+    font-size: clamp(2.45rem, 11.5vw, 3rem);
+  }
+  .app-capture {
+    padding: 6px;
+  }
+  .steps article,
+  .faq details,
+  .faq details:first-child,
+  .faq details:first-child + details {
+    padding: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}
+
+@media (max-width: 620px) {
+  .hero h1 {
+    font-size: clamp(2.15rem, 10.2vw, 2.9rem);
+    line-height: 1.06;
+  }
+  .hero h1 span {
+    white-space: normal;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 900px) {
+  .dock-brand {
+    gap: 7px;
+    padding-right: 7px;
+  }
+  .dock-identity small {
+    display: none;
+  }
+  .dock-link {
+    padding-inline: 8px;
+    gap: 5px;
+    font-size: 0.7rem;
+  }
+  .dock-link span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Comandos e trechos de código continuam monoespaçados; só os rótulos viram Inter. */
+.terminal-command code,
+.terminal-output span,
+.copy-command,
+.docs-copy,
+.docs-code code {
+  font-family: ui-monospace, "SFMono-Regular", "Cascadia Mono", monospace;
+}
