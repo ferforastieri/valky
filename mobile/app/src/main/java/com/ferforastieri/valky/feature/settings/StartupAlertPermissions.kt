@@ -51,7 +51,7 @@ import com.ferforastieri.valky.core.design.ValkyBottomSheet
 import com.ferforastieri.valky.feature.people.LocationTrackingService
 
 @Composable
-fun StartupAlertPermissions() {
+fun StartupAlertPermissions(locationEnabled: Boolean = true) {
     val context = LocalContext.current
     val settings: SettingsViewModel = hiltViewModel()
     val pushConfiguration by settings.pushConfiguration.collectAsStateWithLifecycle()
@@ -87,10 +87,21 @@ fun StartupAlertPermissions() {
     val locationAllowed = foregroundLocationAllowed && backgroundLocationAllowed
     val batteryUnrestricted = context.getSystemService(android.os.PowerManager::class.java)
         .isIgnoringBatteryOptimizations(context.packageName)
-    val missingCount = listOf(notificationsAllowed, fullScreenAllowed, dndAllowed, firebaseConfigured, locationAllowed, batteryUnrestricted).count { !it }
+    val missingCount = buildList {
+        add(notificationsAllowed)
+        add(fullScreenAllowed)
+        add(dndAllowed)
+        add(firebaseConfigured)
+        if (locationEnabled) add(locationAllowed)
+        add(batteryUnrestricted)
+    }.count { !it }
 
-    LaunchedEffect(foregroundLocationAllowed, refresh) {
-        if (foregroundLocationAllowed) LocationTrackingService.start(context, refresh = true)
+    LaunchedEffect(foregroundLocationAllowed, locationEnabled, refresh) {
+        if (!locationEnabled) {
+            LocationTrackingService.stop(context)
+        } else if (foregroundLocationAllowed) {
+            LocationTrackingService.start(context, refresh = true)
+        }
     }
 
     LaunchedEffect(notificationsAllowed, firebaseConfigured, locationAllowed, pushConfiguration.loading, startupHandled) {
@@ -109,7 +120,7 @@ fun StartupAlertPermissions() {
     if (!dialogVisible || missingCount == 0) return
 
     val nextTitle = when {
-        !locationAllowed -> stringResource(R.string.background_location)
+        locationEnabled && !locationAllowed -> stringResource(R.string.background_location)
         !notificationsAllowed -> stringResource(R.string.notification_permission)
         !fullScreenAllowed -> stringResource(R.string.full_screen_alarms)
         !dndAllowed -> stringResource(R.string.do_not_disturb_access)
@@ -123,10 +134,10 @@ fun StartupAlertPermissions() {
             Button(
                 onClick = {
                     when {
-                        !foregroundLocationAllowed -> foregroundLocationRequest.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                        Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && !backgroundLocationAllowed -> backgroundLocationRequest.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !backgroundLocationAllowed -> context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:${context.packageName}")))
-                        !locationAllowed -> LocationTrackingService.start(context)
+                        locationEnabled && !foregroundLocationAllowed -> foregroundLocationRequest.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        locationEnabled && Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && !backgroundLocationAllowed -> backgroundLocationRequest.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                        locationEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !backgroundLocationAllowed -> context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:${context.packageName}")))
+                        locationEnabled && !locationAllowed -> LocationTrackingService.start(context)
                         !firebaseConfigured -> firebaseAccountPicker.launch(arrayOf("application/json", "text/json"))
                         Build.VERSION.SDK_INT >= 33 && !notificationsAllowed ->
                             notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -143,7 +154,7 @@ fun StartupAlertPermissions() {
             ) {
                 Text(
                     when {
-                        !locationAllowed -> stringResource(R.string.configure_permission, nextTitle)
+                        locationEnabled && !locationAllowed -> stringResource(R.string.configure_permission, nextTitle)
                         !firebaseConfigured -> stringResource(R.string.upload_firebase_account)
                         else -> stringResource(R.string.configure_permission, nextTitle)
                     },
@@ -172,7 +183,7 @@ fun StartupAlertPermissions() {
             PermissionRow(stringResource(R.string.full_screen_alarms), fullScreenAllowed)
             PermissionRow(stringResource(R.string.do_not_disturb_access), dndAllowed)
             PermissionRow(stringResource(R.string.firebase_service_account), firebaseConfigured)
-            PermissionRow(stringResource(R.string.background_location), locationAllowed)
+            if (locationEnabled) PermissionRow(stringResource(R.string.background_location), locationAllowed)
             PermissionRow(stringResource(R.string.battery_optimization), batteryUnrestricted)
         }
     }

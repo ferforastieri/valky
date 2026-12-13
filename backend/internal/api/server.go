@@ -33,6 +33,7 @@ import (
 	"github.com/ferforastieri/valky/backend/internal/preferences"
 	"github.com/ferforastieri/valky/backend/internal/remote"
 	"github.com/ferforastieri/valky/backend/internal/rules"
+	"github.com/ferforastieri/valky/backend/internal/store"
 	"github.com/ferforastieri/valky/backend/internal/tracking"
 	"github.com/ferforastieri/valky/backend/internal/updater"
 	"github.com/ferforastieri/valky/backend/internal/updates"
@@ -237,7 +238,6 @@ func (s *Server) Handler() http.Handler {
 	protected.HandleFunc("GET /settings/location-alerts", s.getLocationAlerts)
 	protected.Handle("PUT /settings/location-alerts", s.auth.RequireAdmin(http.HandlerFunc(s.setLocationAlerts)))
 	protected.HandleFunc("GET /settings/features", s.getFeatureSettings)
-	protected.Handle("PUT /settings/features", s.auth.RequireAdmin(http.HandlerFunc(s.setFeatureSettings)))
 	protected.HandleFunc("PUT /settings/features/personal", s.setPersonalFeatureSettings)
 	protected.HandleFunc("GET /system/update", s.systemUpdate)
 	protected.Handle("POST /system/update", s.auth.RequireAdmin(http.HandlerFunc(s.startSystemUpdate)))
@@ -1484,6 +1484,10 @@ func respond(w http.ResponseWriter, value any, err error) {
 func respondWithMessage(w http.ResponseWriter, value any, err error, message string) {
 	if err == nil {
 		writeSuccess(w, http.StatusOK, message, value)
+		return
+	}
+	if errors.Is(err, store.ErrPreferencesChanged) {
+		writeError(w, http.StatusConflict, err)
 		return
 	}
 	if errors.Is(err, sql.ErrNoRows) {

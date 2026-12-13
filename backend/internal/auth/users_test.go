@@ -53,6 +53,7 @@ func TestManagedUserRevocationAndLastAdmin(t *testing.T) {
 	if _, err := m.Authenticate(ctx, a.Token); err != nil {
 		t.Fatal(err)
 	}
+	member = reloadManagedUser(t, m, member.ID)
 	member.Enabled = true
 	member.Admin = true
 	if err := m.ManageUser(ctx, member.ID, member, false); err != nil {
@@ -113,4 +114,19 @@ func testBrowser(t *testing.T, m *Manager, admin bool) (PairResponse, error) {
 		return PairResponse{}, err
 	}
 	return m.issueBrowserForUser(context.Background(), id, admin)
+}
+
+func reloadManagedUser(t *testing.T, m *Manager, id string) ManagedUser {
+	t.Helper()
+	users, err := m.Users(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, user := range users {
+		if user.ID == id {
+			return user
+		}
+	}
+	t.Fatal("missing user")
+	return ManagedUser{}
 }

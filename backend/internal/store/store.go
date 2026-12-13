@@ -89,6 +89,15 @@ func Open(path string) (*Store, error) {
 		{"users", "battery_notified_at", `ALTER TABLE users ADD COLUMN battery_notified_at TEXT NOT NULL DEFAULT ''`, ""},
 		{"users", "notify_camera", `ALTER TABLE users ADD COLUMN notify_camera INTEGER NOT NULL DEFAULT 1`, ""},
 		{"users", "notify_location", `ALTER TABLE users ADD COLUMN notify_location INTEGER NOT NULL DEFAULT 1`, ""},
+		{"users", "notification_revision", `ALTER TABLE users ADD COLUMN notification_revision INTEGER NOT NULL DEFAULT 0`,
+			`UPDATE users SET notify_camera=0, notify_location=0, notification_revision=1
+			 WHERE id IN (SELECT user_id FROM feature_preferences WHERE notifications=0);
+			 DELETE FROM push_deliveries WHERE delivered_at IS NULL AND device_id IN
+			 (SELECT d.id FROM devices d JOIN feature_preferences f ON f.user_id=d.user_id WHERE f.notifications=0)`},
+		// As chaves deixaram de ser globais: cada pessoa tem as seis.
+		{"feature_preferences", "lights", `ALTER TABLE feature_preferences ADD COLUMN lights INTEGER NOT NULL DEFAULT 1`, ""},
+		{"feature_preferences", "tv", `ALTER TABLE feature_preferences ADD COLUMN tv INTEGER NOT NULL DEFAULT 1`, ""},
+		{"feature_preferences", "camera", `ALTER TABLE feature_preferences ADD COLUMN camera INTEGER NOT NULL DEFAULT 1`, ""},
 		{"user_locations", "last_seen_at", `ALTER TABLE user_locations ADD COLUMN last_seen_at TEXT NOT NULL DEFAULT ''`, ""},
 		{"user_locations", "address", `ALTER TABLE user_locations ADD COLUMN address TEXT NOT NULL DEFAULT ''`, ""},
 		{"events", "clip_status", `ALTER TABLE events ADD COLUMN clip_status TEXT NOT NULL DEFAULT 'not_requested'`, `UPDATE events SET clip_status=CASE WHEN clip_path IS NULL OR clip_path='' THEN 'not_requested' ELSE 'ready' END`},

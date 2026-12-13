@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Capturas da área Controles: seis chaves para o admin e três para o membro. */
+/** Capturas dos controles do membro e do editor por pessoa do administrador. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "pt-rBR-w411dp-h891dp-xxhdpi", application = android.app.Application::class)
@@ -47,11 +48,11 @@ class FeatureControlsScreenshotTest {
         location = true,
         notifications = true,
         alerts = false,
-        personal = PersonalFeatures(location = true, notifications = false, alerts = true),
+        personal = PersonalFeatures(location = true, notifications = true, alerts = false),
         effective = FeatureFlags(lights = true, tv = false, camera = true, location = true, notifications = true, alerts = false),
     )
 
-    private fun capture(name: String, mode: String, admin: Boolean) {
+    private fun captureMember(name: String, mode: String) {
         compose.setContent {
             ValkyTheme(mode = mode) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -63,12 +64,14 @@ class FeatureControlsScreenshotTest {
                         )
                         Spacer(Modifier.height(18.dp))
                         FeatureControlsContent(
-                            admin = admin,
                             settings = sample(),
+                            notifyCamera = true,
+                            notifyLocation = false,
                             loading = false,
                             saving = false,
                             error = null,
                             onToggle = { _, _ -> },
+                            onNotificationToggle = { _, _ -> },
                             onRetry = {},
                         )
                     }
@@ -78,8 +81,58 @@ class FeatureControlsScreenshotTest {
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
-    @Test fun adminClaro() = capture("controls-admin-light", "light", true)
-    @Test fun adminEscuro() = capture("controls-admin-dark", "dark", true)
-    @Test fun membroClaro() = capture("controls-member-light", "light", false)
-    @Test fun membroEscuro() = capture("controls-member-dark", "dark", false)
+    private fun captureAdminEditor(name: String, mode: String) {
+        compose.setContent {
+            ValkyTheme(mode = mode) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Column(Modifier.padding(20.dp)) {
+                        Text(
+                            "Gerenciar usuários",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        OutlinedCard(Modifier) {
+                            Column(Modifier.padding(16.dp)) {
+                                UserFeatureControls(
+                                    admin = false,
+                                    busy = false,
+                                    lights = true,
+                                    tv = false,
+                                    camera = true,
+                                    location = true,
+                                    notifications = true,
+                                    alerts = false,
+                                    notifyCamera = true,
+                                    notifyLocation = false,
+                                    onLights = {},
+                                    onTv = {},
+                                    onCamera = {},
+                                    onLocation = {},
+                                    onNotifications = {},
+                                    onNotifyCamera = {},
+                                    onNotifyLocation = {},
+                                    onAlerts = {},
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    @Test fun membroClaro() = captureMember("controls-member-light", "light")
+    @Test fun membroEscuro() = captureMember("controls-member-dark", "dark")
+    @Test fun editorClaro() = captureAdminEditor("user-features-light", "light")
+    @Test fun editorEscuro() = captureAdminEditor("user-features-dark", "dark")
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h900dp-xhdpi")
+    fun membroEstreito() = captureMember("controls-member-narrow", "light")
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h900dp-xhdpi")
+    fun editorEstreito() = captureAdminEditor("user-features-narrow", "dark")
 }

@@ -44,29 +44,7 @@ func TestFlagsDefaultToEverythingEnabled(t *testing.T) {
 	}
 }
 
-func TestMasterFlagsPersistAndAdminKeepsAccess(t *testing.T) {
-	service, _ := openService(t)
-
-	saved, err := service.SetFlags(context.Background(), Flags{Lights: false, TV: false, Camera: false, Location: false, Notifications: false, Alerts: false})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if saved.Lights || saved.Alerts {
-		t.Fatalf("unexpected saved flags: %+v", saved)
-	}
-	admin, err := service.Get(context.Background(), "", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !admin.Effective.Lights || !admin.Effective.TV || !admin.Effective.Camera || !admin.Effective.Location || !admin.Effective.Notifications || !admin.Effective.Alerts {
-		t.Fatalf("administrator lost access with master flags off: %+v", admin.Effective)
-	}
-	if !admin.Personal.Location || !admin.Personal.Notifications || !admin.Personal.Alerts {
-		t.Fatalf("administrator personal preferences must stay on: %+v", admin.Personal)
-	}
-}
-
-func TestPersonalPreferencesPersistPerUserAndCombineWithMaster(t *testing.T) {
+func TestPersonalPreferencesPersistPerUser(t *testing.T) {
 	service, db := openService(t)
 	createUser(t, db, "ana")
 	createUser(t, db, "bruno")
@@ -78,31 +56,48 @@ func TestPersonalPreferencesPersistPerUserAndCombineWithMaster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ana.Personal.Location || !ana.Personal.Notifications || ana.Personal.Alerts {
-		t.Fatalf("unexpected personal preferences: %+v", ana.Personal)
+	if ana.Location || !ana.Notifications || ana.Alerts {
+		t.Fatalf("unexpected stored flags: %+v", ana.Flags)
 	}
-	if ana.Effective.Location || ana.Effective.Alerts || !ana.Effective.Notifications {
-		t.Fatalf("effective flags ignored personal preferences: %+v", ana.Effective)
+	if ana.Effective.Lights != true || ana.Effective.Location || !ana.Effective.Notifications || ana.Effective.Alerts {
+		t.Fatalf("effective flags ignored the profile state: %+v", ana.Effective)
 	}
 	bruno, err := service.Get(context.Background(), "bruno", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bruno.Personal.Location || !bruno.Personal.Notifications || !bruno.Personal.Alerts {
-		t.Fatalf("another member inherited the preferences: %+v", bruno.Personal)
+	if !bruno.Location || !bruno.Notifications || !bruno.Alerts {
+		t.Fatalf("another member inherited the preferences: %+v", bruno.Flags)
 	}
+}
 
-	if _, err = service.SetFlags(context.Background(), Flags{Lights: true, TV: true, Camera: true, Location: false, Notifications: true, Alerts: true}); err != nil {
+func TestAdminAlwaysGetsEverythingEffective(t *testing.T) {
+	service, db := openService(t)
+	createUser(t, db, "admin")
+	if _, err := db.DB.Exec(`INSERT INTO feature_preferences(user_id,lights,tv,camera,location,notifications,alerts,updated_at) VALUES('admin',0,0,0,0,0,0,'2026-01-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
-	ana, err = service.Get(context.Background(), "ana", false)
+
+	admin, err := service.Get(context.Background(), "admin", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ana.Effective.Location {
-		t.Fatal("master location flag must keep the module off even when personal is on")
+	if !admin.Effective.Lights || !admin.Effective.TV || !admin.Effective.Camera || !admin.Effective.Location || !admin.Effective.Notifications || !admin.Effective.Alerts {
+		t.Fatalf("administrator lost access with profile flags off: %+v", admin.Effective)
 	}
-	if !ana.Effective.Notifications || ana.Effective.Alerts {
-		t.Fatalf("unexpected effective flags after master change: %+v", ana.Effective)
+}
+
+func TestNotificationResetRollsBackOnFailure(t *testing.T) {
+	service, db := openService(t)
+	createUser(t, db, "ana")
+	if _, err := db.DB.Exec(`CREATE TRIGGER reject_reset BEFORE UPDATE OF notify_camera ON users BEGIN SELECT RAISE(ABORT,'reset failed'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.SetPersonal(context.Background(), "ana", Personal{}); err == nil {
+		t.Fatal("expected reset to fail")
+	}
+	got, err := service.Get(context.Background(), "ana", false)
+	if err != nil || got.Flags != DefaultFlags() {
+		t.Fatalf("partial update after rollback: %+v %v", got, err)
 	}
 }

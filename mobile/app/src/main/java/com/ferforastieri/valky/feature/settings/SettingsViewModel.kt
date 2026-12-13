@@ -5,8 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ferforastieri.valky.R
 import com.ferforastieri.valky.core.action.MobileActionGate
-import com.ferforastieri.valky.core.model.FeatureFlags
-import com.ferforastieri.valky.core.model.PersonalFeatures
 import com.ferforastieri.valky.core.model.RetentionSettings
 import com.ferforastieri.valky.core.network.ValkyApi
 import com.ferforastieri.valky.core.network.ValkyRepository
@@ -45,12 +43,6 @@ data class CloudflareAccessState(
     val error: String? = null,
 )
 
-data class FeatureControlsState(
-    val loading: Boolean = true,
-    val saving: Boolean = false,
-    val error: String? = null,
-)
-
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val api: ValkyApi,
@@ -73,7 +65,10 @@ class SettingsViewModel @Inject constructor(
         _usersBusy.value = true
         viewModelScope.launch { try {
             runCatching { if (remove) api.removeUser(user.id) else api.manageUser(user) }
-                .onSuccess { refreshUsers() }.onFailure { _usersError.value = it.message }
+                .onSuccess { refreshUsers() }.onFailure {
+                    _usersError.value = it.message
+                    if ((it as? com.ferforastieri.valky.core.network.ApiException)?.status == 409) refreshUsers()
+                }
         } finally { _usersBusy.value = false } }
     }
     private val _invitation = MutableStateFlow(InvitationState())
@@ -85,12 +80,15 @@ class SettingsViewModel @Inject constructor(
     private val _access = MutableStateFlow(CloudflareAccessState())
     val access = _access.asStateFlow()
     val features = api.featureSettings
-    private val _controls = MutableStateFlow(FeatureControlsState())
-    val controls = _controls.asStateFlow()
+    private val editor = FeatureControlsEditor(
+        viewModelScope, api::featureSettings, repository::refreshMe,
+        api::savePersonalFeatures, repository::updateMe,
+    )
+    internal val controls = editor.state
 
     init {
         refreshAccess()
-        refreshFeatures()
+        viewModelScope.launch { runCatching { api.featureSettings() } }
         viewModelScope.launch {
             runCatching { api.retention() }
                 .onSuccess { _retention.value = RetentionState(value = it, loading = false) }
@@ -108,53 +106,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun refreshFeatures() {
-        _controls.value = _controls.value.copy(loading = true, error = null)
-        viewModelScope.launch {
-            runCatching { api.featureSettings() }
-                .onSuccess { _controls.value = FeatureControlsState(loading = false) }
-                .onFailure { _controls.value = FeatureControlsState(loading = false, error = it.message) }
-        }
-    }
-
-    /**
-     * O administrador grava as seis chaves mestre; o membro grava apenas as três
-     * preferências pessoais. A tela nunca espera a rede para refletir o toque.
-     */
-    fun setFeature(key: String, enabled: Boolean) {
-        if (_controls.value.saving) return
-        val current = api.featureSettings.value ?: return
-        _controls.value = _controls.value.copy(saving = true, error = null)
-        viewModelScope.launch {
-            try {
-                val admin = sessions.get()?.admin == true
-                runCatching {
-                    if (admin) {
-                        api.saveFeatureFlags(
-                            FeatureFlags(
-                                lights = if (key == "lights") enabled else current.lights,
-                                tv = if (key == "tv") enabled else current.tv,
-                                camera = if (key == "camera") enabled else current.camera,
-                                location = if (key == "location") enabled else current.location,
-                                notifications = if (key == "notifications") enabled else current.notifications,
-                                alerts = if (key == "alerts") enabled else current.alerts,
-                            ),
-                        )
-                    } else {
-                        api.savePersonalFeatures(
-                            PersonalFeatures(
-                                location = if (key == "location") enabled else current.personal.location,
-                                notifications = if (key == "notifications") enabled else current.personal.notifications,
-                                alerts = if (key == "alerts") enabled else current.personal.alerts,
-                            ),
-                        )
-                    }
-                }.onFailure { _controls.value = _controls.value.copy(error = it.message) }
-            } finally {
-                _controls.value = _controls.value.copy(saving = false)
-            }
-        }
-    }
+    fun refreshFeatures() = editor.refresh()
+    fun setFeature(key: String, enabled: Boolean) = editor.setFeature(key, enabled)
+    fun setNotificationOption(key: String, enabled: Boolean) = editor.setNotificationOption(key, enabled)
 
     fun saveFirebaseServiceAccount(data: ByteArray) {
         if (data.isEmpty() || data.size > 256 * 1024 || !actionGate.tryAcquire()) return

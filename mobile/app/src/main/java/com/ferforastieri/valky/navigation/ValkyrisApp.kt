@@ -144,7 +144,7 @@ private fun ConnectedValkyApp(main: MainViewModel) {
         // Entrar no aplicativo já marca as notificações como vistas.
         eventsViewModel.markAllSeen()
     }
-    StartupAlertPermissions()
+    if (admin || featureSettings != null) StartupAlertPermissions(locationEnabled = access.location)
     update?.takeIf { !updateDismissed }?.let { info ->
         UpdateAvailableSheet(
             version = info.latestVersion,

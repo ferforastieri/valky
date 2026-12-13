@@ -367,11 +367,8 @@ class ValkyApi(
 
     suspend fun featureSettings(): FeatureSettings = get<FeatureSettings>("/settings/features").also { _featureSettings.value = it }
 
-    suspend fun saveFeatureFlags(value: FeatureFlags): FeatureSettings =
-        put<FeatureSettings, FeatureFlags>("/settings/features", value, announceBackend = true).also { _featureSettings.value = it }
-
-    suspend fun savePersonalFeatures(value: PersonalFeatures): FeatureSettings =
-        put<FeatureSettings, PersonalFeatures>("/settings/features/personal", value).also { _featureSettings.value = it }
+    suspend fun savePersonalFeatures(value: Map<String, Boolean>): FeatureSettings =
+        put<FeatureSettings, Map<String, Boolean>>("/settings/features/personal", value).also { _featureSettings.value = it }
 
     suspend fun locationAlerts(): AlertPresentation = get("/settings/location-alerts")
 

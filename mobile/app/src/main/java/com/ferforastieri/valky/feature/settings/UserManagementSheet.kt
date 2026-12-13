@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ferforastieri.valky.core.design.ValkyBottomSheet
@@ -17,6 +18,7 @@ import kotlinx.coroutines.withContext
 import androidx.compose.foundation.shape.CircleShape
 import com.ferforastieri.valky.core.design.SkeletonList
 import com.ferforastieri.valky.core.design.ValkySkeleton
+import com.ferforastieri.valky.R
 
 @Composable
 fun UserManagementSheet(users: List<ManagedUser>, error: String?, busy: Boolean, onSave: (ManagedUser)->Unit, onRemove: (ManagedUser)->Unit, onDismiss: ()->Unit) {
@@ -49,6 +51,12 @@ fun UserManagementSheet(users: List<ManagedUser>, error: String?, busy: Boolean,
                 var admin by remember(user) { mutableStateOf(user.admin) }
                 var notifyCamera by remember(user) { mutableStateOf(user.notifyCamera) }
                 var notifyLocation by remember(user) { mutableStateOf(user.notifyLocation) }
+                var lights by remember(user) { mutableStateOf(if (user.admin) true else user.lights) }
+                var tv by remember(user) { mutableStateOf(if (user.admin) true else user.tv) }
+                var camera by remember(user) { mutableStateOf(if (user.admin) true else user.camera) }
+                var location by remember(user) { mutableStateOf(if (user.admin) true else user.location) }
+                var notifications by remember(user) { mutableStateOf(if (user.admin) true else user.notifications) }
+                var alerts by remember(user) { mutableStateOf(if (user.admin) true else user.alerts) }
                 val expanded = editing == user.id
                 OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -68,9 +76,37 @@ fun UserManagementSheet(users: List<ManagedUser>, error: String?, busy: Boolean,
                             UserAccessOption("Acesso ao sistema", "Ao desativar, os dispositivos desta pessoa perdem o acesso.", enabled, !busy) { enabled = it }
                             UserAccessOption("Visualizar regras", "Pode consultar as regras das câmeras.", admin || viewRules, !busy && !admin) { viewRules = it; if (!it) editRules = false }
                             UserAccessOption("Editar regras", "Pode criar, alterar, remover e escolher quem recebe alertas.", admin || editRules, !busy && !admin && viewRules) { editRules = it }
-                            UserAccessOption("Administrador", "Pode gerenciar usuários e configurações do sistema.", admin, !busy) { admin = it }
-                            UserAccessOption("Alertas de câmera", "Recebe notificações e alarmes das câmeras.", notifyCamera, !busy) { notifyCamera = it }
-                            UserAccessOption("Alertas de localização", "Recebe chegada/saída de áreas e bateria fraca.", notifyLocation, !busy) { notifyLocation = it }
+                            UserAccessOption("Administrador", "Pode gerenciar usuários e configurações do sistema.", admin, !busy) {
+                                admin = it
+                                if (it) {
+                                    lights = true; tv = true; camera = true
+                                    location = true; notifications = true; alerts = true
+                                }
+                            }
+                            HorizontalDivider()
+                            UserFeatureControls(
+                                admin = admin,
+                                busy = busy,
+                                lights = lights,
+                                tv = tv,
+                                camera = camera,
+                                location = location,
+                                notifications = notifications,
+                                alerts = alerts,
+                                notifyCamera = notifyCamera,
+                                notifyLocation = notifyLocation,
+                                onLights = { lights = it },
+                                onTv = { tv = it },
+                                onCamera = { camera = it },
+                                onLocation = { location = it },
+                                onNotifications = {
+                                    notifications = it
+                                    if (!it) { notifyCamera = false; notifyLocation = false }
+                                },
+                                onNotifyCamera = { notifyCamera = it },
+                                onNotifyLocation = { notifyLocation = it },
+                                onAlerts = { alerts = it },
+                            )
                             HorizontalDivider()
                             Text(if (user.credentialsConfigured) "Redefinir acesso" else "Configurar acesso", style = MaterialTheme.typography.titleSmall)
                             com.ferforastieri.valky.feature.onboarding.UsernameField(username, { username = it }, !busy)
@@ -78,7 +114,7 @@ fun UserManagementSheet(users: List<ManagedUser>, error: String?, busy: Boolean,
                             Text("Preencha a senha para definir as credenciais. Isso encerra as sessões desta pessoa; ela deverá entrar novamente.", style = MaterialTheme.typography.bodySmall)
                             com.ferforastieri.valky.core.design.AdaptiveRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 TextButton({ removing = user }, enabled = !busy) { Text("Remover pessoa", color = MaterialTheme.colorScheme.error) }
-                                Button({ onSave(user.copy(name = name.trim(), enabled = enabled, admin = admin, viewRules = viewRules, editRules = editRules, notifyCamera = notifyCamera, notifyLocation = notifyLocation, avatarData = avatarEdits[user.id] ?: user.avatarData, username = username.trim(), password = password)); password = "" }, enabled = !busy && name.isNotBlank() && (password.isEmpty() || username.isNotBlank() && password.toByteArray().size in 12..72)) {
+                                Button({ onSave(user.copy(name = name.trim(), enabled = enabled, admin = admin, viewRules = viewRules, editRules = editRules, notifyCamera = notifyCamera, notifyLocation = notifyLocation, lights = lights, tv = tv, camera = camera, location = location, notifications = notifications, alerts = alerts, avatarData = avatarEdits[user.id] ?: user.avatarData, username = username.trim(), password = password)); password = "" }, enabled = !busy && name.isNotBlank() && (password.isEmpty() || username.isNotBlank() && password.toByteArray().size in 12..72)) {
                                     Text("Salvar alterações")
                                 }
                             }
@@ -93,9 +129,61 @@ fun UserManagementSheet(users: List<ManagedUser>, error: String?, busy: Boolean,
 }
 
 @Composable
-private fun UserAccessOption(title: String, description: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+internal fun UserFeatureControls(
+    admin: Boolean,
+    busy: Boolean,
+    lights: Boolean,
+    tv: Boolean,
+    camera: Boolean,
+    location: Boolean,
+    notifications: Boolean,
+    alerts: Boolean,
+    notifyCamera: Boolean,
+    notifyLocation: Boolean,
+    onLights: (Boolean) -> Unit,
+    onTv: (Boolean) -> Unit,
+    onCamera: (Boolean) -> Unit,
+    onLocation: (Boolean) -> Unit,
+    onNotifications: (Boolean) -> Unit,
+    onNotifyCamera: (Boolean) -> Unit,
+    onNotifyLocation: (Boolean) -> Unit,
+    onAlerts: (Boolean) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.people_features_section), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(if (admin) R.string.people_features_admin_hint else R.string.people_features_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        UserAccessOption(stringResource(R.string.feature_lights), stringResource(R.string.feature_lights_hint), lights, !busy && !admin) { onLights(it) }
+        UserAccessOption(stringResource(R.string.feature_tv), stringResource(R.string.feature_tv_hint), tv, !busy && !admin) { onTv(it) }
+        UserAccessOption(stringResource(R.string.feature_camera), stringResource(R.string.feature_camera_hint), camera, !busy && !admin) { onCamera(it) }
+        UserAccessOption(stringResource(R.string.feature_location), stringResource(R.string.feature_location_hint), location, !busy && !admin) { onLocation(it) }
+        UserAccessOption(stringResource(R.string.feature_notifications), stringResource(R.string.feature_notifications_hint), notifications, !busy && !admin) { onNotifications(it) }
+        UserAccessOption(
+            stringResource(R.string.feature_camera_alerts),
+            stringResource(R.string.feature_camera_alerts_hint),
+            notifications && notifyCamera,
+            !busy && notifications,
+            Modifier.padding(start = 16.dp),
+        ) { onNotifyCamera(it) }
+        UserAccessOption(
+            stringResource(R.string.feature_location_alerts),
+            stringResource(R.string.feature_location_alerts_hint),
+            notifications && notifyLocation,
+            !busy && notifications,
+            Modifier.padding(start = 16.dp),
+        ) { onNotifyLocation(it) }
+        UserAccessOption(stringResource(R.string.feature_alerts), stringResource(R.string.feature_alerts_hint), alerts, !busy && !admin) { onAlerts(it) }
+    }
+}
+
+@Composable
+private fun UserAccessOption(title: String, description: String, checked: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
