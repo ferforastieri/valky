@@ -79,7 +79,6 @@ fun SettingsScreen(main: MainViewModel, viewModel: SettingsViewModel = hiltViewM
     val access by viewModel.access.collectAsStateWithLifecycle()
     val featureSettings by viewModel.features.collectAsStateWithLifecycle()
     val featureControls by viewModel.controls.collectAsStateWithLifecycle()
-    val me by viewModel.me.collectAsStateWithLifecycle()
     val locationEnabled = featureSettings?.effective?.location == true
     val batteryUnrestricted = context.getSystemService(android.os.PowerManager::class.java)
         .isIgnoringBatteryOptimizations(context.packageName)
@@ -243,12 +242,12 @@ fun SettingsScreen(main: MainViewModel, viewModel: SettingsViewModel = hiltViewM
     }
     if (showControls && !admin) {
         FeatureControlsSheet(
-            settings = featureSettings,
-            notifyCamera = featureSettings?.notifications != false && (me?.notifyCamera ?: true),
-            notifyLocation = featureSettings?.notifications != false && (me?.notifyLocation ?: true),
+            settings = featureControls.settings,
+            notifyCamera = featureControls.notifyCamera,
+            notifyLocation = featureControls.notifyLocation,
             loading = featureControls.loading,
             saving = featureControls.saving,
-            error = featureControls.error,
+            error = null,
             onToggle = viewModel::setFeature,
             onNotificationToggle = viewModel::setNotificationOption,
             onRetry = viewModel::refreshFeatures,

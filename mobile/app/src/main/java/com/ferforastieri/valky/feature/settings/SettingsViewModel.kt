@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ferforastieri.valky.R
 import com.ferforastieri.valky.core.action.MobileActionGate
-import com.ferforastieri.valky.core.model.PersonalFeatures
 import com.ferforastieri.valky.core.model.RetentionSettings
 import com.ferforastieri.valky.core.network.ValkyApi
 import com.ferforastieri.valky.core.network.ValkyRepository
@@ -44,12 +43,6 @@ data class CloudflareAccessState(
     val error: String? = null,
 )
 
-data class FeatureControlsState(
-    val loading: Boolean = true,
-    val saving: Boolean = false,
-    val error: String? = null,
-)
-
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val api: ValkyApi,
@@ -84,13 +77,15 @@ class SettingsViewModel @Inject constructor(
     private val _access = MutableStateFlow(CloudflareAccessState())
     val access = _access.asStateFlow()
     val features = api.featureSettings
-    val me = repository.me
-    private val _controls = MutableStateFlow(FeatureControlsState())
-    val controls = _controls.asStateFlow()
+    private val editor = FeatureControlsEditor(
+        viewModelScope, api::featureSettings, repository::refreshMe,
+        api::savePersonalFeatures, repository::updateMe,
+    )
+    internal val controls = editor.state
 
     init {
         refreshAccess()
-        refreshFeatures()
+        viewModelScope.launch { runCatching { api.featureSettings() } }
         viewModelScope.launch {
             runCatching { api.retention() }
                 .onSuccess { _retention.value = RetentionState(value = it, loading = false) }
@@ -108,61 +103,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun refreshFeatures() {
-        _controls.value = _controls.value.copy(loading = true, error = null)
-        viewModelScope.launch {
-            runCatching { api.featureSettings() }
-                .onSuccess { _controls.value = FeatureControlsState(loading = false) }
-                .onFailure { _controls.value = FeatureControlsState(loading = false, error = it.message) }
-        }
-    }
-
-    /**
-     * O membro grava só as três chaves pessoais. Notificações é o master de
-     * push: ao desligar, os dois alertas que ficam dentro dele também desligam.
-     * A tela nunca espera a rede para refletir o toque.
-     */
-    fun setFeature(key: String, enabled: Boolean) {
-        if (_controls.value.saving) return
-        val current = api.featureSettings.value ?: return
-        _controls.value = _controls.value.copy(saving = true, error = null)
-        viewModelScope.launch {
-            try {
-                runCatching {
-                    api.savePersonalFeatures(
-                        PersonalFeatures(
-                            location = if (key == "location") enabled else current.personal.location,
-                            notifications = if (key == "notifications") enabled else current.personal.notifications,
-                            alerts = if (key == "alerts") enabled else current.personal.alerts,
-                        ),
-                    )
-                    if (key == "notifications") repository.refreshMe()
-                }.onFailure { _controls.value = _controls.value.copy(error = it.message) }
-            } finally {
-                _controls.value = _controls.value.copy(saving = false)
-            }
-        }
-    }
-
-    /** Os dois alertas ficam dentro de Notificações e usam o perfil da pessoa. */
-    fun setNotificationOption(key: String, enabled: Boolean) {
-        if (_controls.value.saving) return
-        _controls.value = _controls.value.copy(saving = true, error = null)
-        viewModelScope.launch {
-            try {
-                runCatching {
-                    val current = repository.refreshMe()
-                    val updated = when (key) {
-                        "camera" -> current.copy(notifyCamera = enabled)
-                        else -> current.copy(notifyLocation = enabled)
-                    }
-                    repository.updateMe(updated)
-                }.onFailure { _controls.value = _controls.value.copy(error = it.message) }
-            } finally {
-                _controls.value = _controls.value.copy(saving = false)
-            }
-        }
-    }
+    fun refreshFeatures() = editor.refresh()
+    fun setFeature(key: String, enabled: Boolean) = editor.setFeature(key, enabled)
+    fun setNotificationOption(key: String, enabled: Boolean) = editor.setNotificationOption(key, enabled)
 
     fun saveFirebaseServiceAccount(data: ByteArray) {
         if (data.isEmpty() || data.size > 256 * 1024 || !actionGate.tryAcquire()) return
