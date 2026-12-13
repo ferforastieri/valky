@@ -399,44 +399,46 @@ internal fun FeatureControlsContent(
         }
         return
     }
-    FeatureSection(stringResource(R.string.feature_personal_section))
-    FeatureControlRow(
-        Lucide.MapPin,
-        stringResource(R.string.feature_location),
-        settings.location,
-        stringResource(R.string.feature_location_hint),
-        !saving,
-    ) { onToggle("location", it) }
-    FeatureControlRow(
-        Lucide.Bell,
-        stringResource(R.string.feature_notifications),
-        settings.notifications,
-        stringResource(R.string.feature_notifications_hint),
-        !saving,
-    ) { onToggle("notifications", it) }
-    FeatureControlRow(
-        Lucide.Camera,
-        stringResource(R.string.feature_camera_alerts),
-        settings.notifications && notifyCamera,
-        stringResource(R.string.feature_camera_alerts_hint),
-        !saving && settings.notifications,
-        modifier = Modifier.padding(start = 18.dp),
-    ) { if (settings.notifications) onNotificationToggle("camera", it) }
-    FeatureControlRow(
-        Lucide.BellRing,
-        stringResource(R.string.feature_location_alerts),
-        settings.notifications && notifyLocation,
-        stringResource(R.string.feature_location_alerts_hint),
-        !saving && settings.notifications,
-        modifier = Modifier.padding(start = 18.dp),
-    ) { if (settings.notifications) onNotificationToggle("location", it) }
-    FeatureControlRow(
-        Lucide.AlarmClock,
-        stringResource(R.string.feature_alerts),
-        settings.alerts,
-        stringResource(R.string.feature_alerts_hint),
-        !saving,
-    ) { onToggle("alerts", it) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FeatureSection(stringResource(R.string.feature_personal_section))
+        FeatureControlRow(
+            Lucide.MapPin,
+            stringResource(R.string.feature_location),
+            settings.location,
+            stringResource(R.string.feature_location_hint),
+            !saving,
+        ) { onToggle("location", it) }
+        FeatureControlRow(
+            Lucide.Bell,
+            stringResource(R.string.feature_notifications),
+            settings.notifications,
+            stringResource(R.string.feature_notifications_hint),
+            !saving,
+        ) { onToggle("notifications", it) }
+        FeatureControlRow(
+            Lucide.Camera,
+            stringResource(R.string.feature_camera_alerts),
+            settings.notifications && notifyCamera,
+            stringResource(R.string.feature_camera_alerts_hint),
+            !saving && settings.notifications,
+            nested = true,
+        ) { if (settings.notifications) onNotificationToggle("camera", it) }
+        FeatureControlRow(
+            Lucide.BellRing,
+            stringResource(R.string.feature_location_alerts),
+            settings.notifications && notifyLocation,
+            stringResource(R.string.feature_location_alerts_hint),
+            !saving && settings.notifications,
+            nested = true,
+        ) { if (settings.notifications) onNotificationToggle("location", it) }
+        FeatureControlRow(
+            Lucide.AlarmClock,
+            stringResource(R.string.feature_alerts),
+            settings.alerts,
+            stringResource(R.string.feature_alerts_hint),
+            !saving,
+        ) { onToggle("alerts", it) }
+    }
     if (error != null) {
         Spacer(Modifier.height(10.dp))
         Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -452,7 +454,7 @@ internal fun FeatureControlsContent(
 private fun FeatureSection(title: String) {
     Text(
         title,
-        modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
+        modifier = Modifier.padding(top = 6.dp),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -465,25 +467,32 @@ private fun FeatureControlRow(
     checked: Boolean,
     hint: String,
     enabled: Boolean,
-    modifier: Modifier = Modifier,
+    nested: Boolean = false,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = MaterialTheme.shapes.small, color = ColorTokens.BrandTile) {
-                Icon(icon, null, Modifier.padding(9.dp).size(21.dp), tint = ColorTokens.OnBrandTile)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 340.dp
+            val inset = if (compact) 12.dp else 16.dp
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 12.dp)
+                    .padding(start = if (nested) 16.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+            ) {
+                Surface(shape = MaterialTheme.shapes.small, color = ColorTokens.BrandTile) {
+                    Icon(icon, null, Modifier.padding(if (compact) 6.dp else 10.dp).size(20.dp), tint = ColorTokens.OnBrandTile)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                    Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Medium)
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(10.dp))
-            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
         }
     }
 }

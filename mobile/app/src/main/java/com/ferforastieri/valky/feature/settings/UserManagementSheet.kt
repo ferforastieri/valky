@@ -149,38 +149,41 @@ internal fun UserFeatureControls(
     onNotifyLocation: (Boolean) -> Unit,
     onAlerts: (Boolean) -> Unit,
 ) {
-    Text(stringResource(R.string.people_features_section), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-    Text(
-        stringResource(if (admin) R.string.people_features_admin_hint else R.string.people_features_hint),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    UserAccessOption(stringResource(R.string.feature_lights), stringResource(R.string.feature_lights_hint), lights, !busy && !admin) { onLights(it) }
-    UserAccessOption(stringResource(R.string.feature_tv), stringResource(R.string.feature_tv_hint), tv, !busy && !admin) { onTv(it) }
-    UserAccessOption(stringResource(R.string.feature_camera), stringResource(R.string.feature_camera_hint), camera, !busy && !admin) { onCamera(it) }
-    UserAccessOption(stringResource(R.string.feature_location), stringResource(R.string.feature_location_hint), location, !busy && !admin) { onLocation(it) }
-    UserAccessOption(stringResource(R.string.feature_notifications), stringResource(R.string.feature_notifications_hint), notifications, !busy && !admin) { onNotifications(it) }
-    UserAccessOption(
-        stringResource(R.string.feature_camera_alerts),
-        stringResource(R.string.feature_camera_alerts_hint),
-        notifications && notifyCamera,
-        !busy && notifications,
-        Modifier.padding(start = 18.dp),
-    ) { onNotifyCamera(it) }
-    UserAccessOption(
-        stringResource(R.string.feature_location_alerts),
-        stringResource(R.string.feature_location_alerts_hint),
-        notifications && notifyLocation,
-        !busy && notifications,
-        Modifier.padding(start = 18.dp),
-    ) { onNotifyLocation(it) }
-    UserAccessOption(stringResource(R.string.feature_alerts), stringResource(R.string.feature_alerts_hint), alerts, !busy && !admin) { onAlerts(it) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.people_features_section), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(if (admin) R.string.people_features_admin_hint else R.string.people_features_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        UserAccessOption(stringResource(R.string.feature_lights), stringResource(R.string.feature_lights_hint), lights, !busy && !admin) { onLights(it) }
+        UserAccessOption(stringResource(R.string.feature_tv), stringResource(R.string.feature_tv_hint), tv, !busy && !admin) { onTv(it) }
+        UserAccessOption(stringResource(R.string.feature_camera), stringResource(R.string.feature_camera_hint), camera, !busy && !admin) { onCamera(it) }
+        UserAccessOption(stringResource(R.string.feature_location), stringResource(R.string.feature_location_hint), location, !busy && !admin) { onLocation(it) }
+        UserAccessOption(stringResource(R.string.feature_notifications), stringResource(R.string.feature_notifications_hint), notifications, !busy && !admin) { onNotifications(it) }
+        UserAccessOption(
+            stringResource(R.string.feature_camera_alerts),
+            stringResource(R.string.feature_camera_alerts_hint),
+            notifications && notifyCamera,
+            !busy && notifications,
+            Modifier.padding(start = 16.dp),
+        ) { onNotifyCamera(it) }
+        UserAccessOption(
+            stringResource(R.string.feature_location_alerts),
+            stringResource(R.string.feature_location_alerts_hint),
+            notifications && notifyLocation,
+            !busy && notifications,
+            Modifier.padding(start = 16.dp),
+        ) { onNotifyLocation(it) }
+        UserAccessOption(stringResource(R.string.feature_alerts), stringResource(R.string.feature_alerts_hint), alerts, !busy && !admin) { onAlerts(it) }
+    }
 }
 
 @Composable
 private fun UserAccessOption(title: String, description: String, checked: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

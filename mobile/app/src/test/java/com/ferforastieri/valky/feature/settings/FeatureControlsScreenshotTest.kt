@@ -127,4 +127,12 @@ class FeatureControlsScreenshotTest {
     @Test fun membroEscuro() = captureMember("controls-member-dark", "dark")
     @Test fun editorClaro() = captureAdminEditor("user-features-light", "light")
     @Test fun editorEscuro() = captureAdminEditor("user-features-dark", "dark")
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h900dp-xhdpi")
+    fun membroEstreito() = captureMember("controls-member-narrow", "light")
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h900dp-xhdpi")
+    fun editorEstreito() = captureAdminEditor("user-features-narrow", "dark")
 }
