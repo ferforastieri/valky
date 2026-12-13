@@ -205,7 +205,7 @@ fun OverviewScreen(
         remotesEnabled = remotesEnabled,
         notificationsEnabled = notificationsEnabled,
     )
-    failedCamera?.let { CameraFailureSheet(it, onDismiss = { failedCameraId = null }) }
+    if (camerasEnabled) failedCamera?.let { CameraFailureSheet(it, onDismiss = { failedCameraId = null }) }
 }
 
 @Composable
@@ -243,13 +243,13 @@ fun OverviewContent(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (visibleFavorites.isEmpty()) {
+        if (visibleFavorites.isEmpty() && (lightsEnabled || camerasEnabled || remotesEnabled)) {
             item {
                 Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
                     Text(stringResource(R.string.overview_no_favorites), Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
-        } else {
+        } else if (visibleFavorites.isNotEmpty()) {
             // Uma única seção de favoritos: só a grade, sem rótulo nem ícone.
             // As colunas são escolhidas para as linhas ficarem equilibradas
             // (ex.: 4 vira 2+2; 5 vira 3+2), nunca uma linha com um só controle.

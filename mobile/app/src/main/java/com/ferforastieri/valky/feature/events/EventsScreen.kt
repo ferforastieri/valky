@@ -38,7 +38,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun EventsScreen(onEvent: (String) -> Unit, onCamera: (String) -> Unit, vm: EventsViewModel = hiltViewModel()) {
+fun EventsScreen(onEvent: (String) -> Unit, onCamera: ((String) -> Unit)?, vm: EventsViewModel = hiltViewModel()) {
     // O canal das notificações só fica de pé com a tela à vista.
     LifecycleResumeEffect(Unit) { vm.setActive(true); onPauseOrDispose { vm.setActive(false) } }
     val events by vm.events.collectAsStateWithLifecycle()
@@ -54,7 +54,7 @@ fun EventsScreen(onEvent: (String) -> Unit, onCamera: (String) -> Unit, vm: Even
 fun EventsContent(
     events: List<ValkyEvent>,
     onEvent: (String) -> Unit = {},
-    onCamera: (String) -> Unit = {},
+    onCamera: ((String) -> Unit)? = {},
 ) {
     var category by rememberSaveable { mutableStateOf<Int?>(null) }
     var filtering by rememberSaveable { mutableStateOf(false) }
@@ -94,7 +94,7 @@ fun EventsContent(
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                     items(visibleEvents, key = { it.id }) { event ->
-                        EventCard(event, onOpen = { onEvent(event.id) }, onCamera = { onCamera(event.cameraId) })
+                        EventCard(event, onOpen = { onEvent(event.id) }, onCamera = onCamera?.let { open -> { open(event.cameraId) } })
                     }
                 }
             }
@@ -141,7 +141,7 @@ private fun FilterRow(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EventCard(event: ValkyEvent, onOpen: () -> Unit, onCamera: () -> Unit) {
+private fun EventCard(event: ValkyEvent, onOpen: () -> Unit, onCamera: (() -> Unit)?) {
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.secondary.copy(alpha = .15f), MaterialTheme.shapes.small)) {
@@ -153,7 +153,7 @@ private fun EventCard(event: ValkyEvent, onOpen: () -> Unit, onCamera: () -> Uni
                 Text(formatTime(event.occurredAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(eventCategoryRes(event)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (event.cameraId.isNotBlank()) IconButton(onCamera) { Icon(Lucide.Video, stringResource(R.string.open_camera)) }
+            if (onCamera != null && event.cameraId.isNotBlank()) IconButton(onCamera) { Icon(Lucide.Video, stringResource(R.string.open_camera)) }
         }
     }
 }

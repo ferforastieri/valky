@@ -18,6 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,21 +67,27 @@ fun DevicesScreen(
         }
         return
     }
-    val pagerState = rememberPagerState(initialPage = initialPage.coerceIn(0, kinds.lastIndex)) { kinds.size }
-    val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
-            DeviceKindSelector(
-                kinds = kinds,
-                selected = pagerState.currentPage,
-                onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
-            )
-        }
-        HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
-            when (kinds[page].key) {
-                "cameras" -> CamerasScreen(onCamera = onCamera, canManage = admin)
-                "lights" -> LightsScreen(admin = admin, onLight = onLight)
-                else -> RemotesScreen(admin = admin, onRemote = onRemote)
+    // Não reutilizar o índice de uma aba removida nem o conteúdo de outro dispositivo.
+    val selection = remember { mutableStateOf(kinds[initialPage.coerceIn(0, kinds.lastIndex)].key) }
+    key(kinds.map { it.key }) {
+        val start = kinds.indexOfFirst { it.key == selection.value }.coerceAtLeast(0)
+        val pagerState = rememberPagerState(initialPage = start) { kinds.size }
+        LaunchedEffect(pagerState.settledPage) { selection.value = kinds[pagerState.settledPage].key }
+        val scope = rememberCoroutineScope()
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
+                DeviceKindSelector(
+                    kinds = kinds,
+                    selected = pagerState.currentPage,
+                    onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+                )
+            }
+            HorizontalPager(state = pagerState, key = { kinds[it].key }, modifier = Modifier.weight(1f)) { page ->
+                when (kinds[page].key) {
+                    "cameras" -> CamerasScreen(onCamera = onCamera, canManage = admin)
+                    "lights" -> LightsScreen(admin = admin, onLight = onLight)
+                    else -> RemotesScreen(admin = admin, onRemote = onRemote)
+                }
             }
         }
     }

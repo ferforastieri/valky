@@ -78,7 +78,7 @@ fun PeopleScreen(onPerson: (String) -> Unit = {}, alertsEnabled: Boolean = true,
     var historyUser by remember { mutableStateOf<TrackedPerson?>(null) }
     var areaPickerOpen by remember { mutableStateOf(false) }
     var areasOpen by remember { mutableStateOf(false) }
-    var alertsOpen by remember { mutableStateOf(false) }
+    var alertsOpen by remember(alertsEnabled) { mutableStateOf(false) }
     var deletingPlace by remember { mutableStateOf<TrackedPlace?>(null) }
     var selectedPerson by remember { mutableStateOf<String?>(null) }
     var focusRequest by remember { mutableStateOf(0) }
