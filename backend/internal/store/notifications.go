@@ -3,7 +3,19 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 )
+
+var ErrPreferencesChanged = errors.New("preferences changed, reload the profile")
+
+// O formulário administrativo inclui todas as chaves e precisa detectar qualquer edição.
+func AdvancePreferences(ctx context.Context, tx *sql.Tx, id string, reset bool) error {
+	if !reset {
+		_, err := tx.ExecContext(ctx, `UPDATE users SET notification_revision=notification_revision+1 WHERE id=?`, id)
+		return err
+	}
+	return ResetNotifications(ctx, tx, id)
+}
 
 // ResetNotifications invalida formulários antigos e cancela apenas entregas pendentes
 // desse perfil na mesma transação que desliga as notificações.

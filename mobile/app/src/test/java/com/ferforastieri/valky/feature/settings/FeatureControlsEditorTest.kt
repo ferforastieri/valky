@@ -43,6 +43,42 @@ class FeatureControlsEditorTest {
         assertEquals(remote.copy(notifyCamera = false), saved)
     }
 
+    @Test fun panelDisablesLocationWhileControlsAreOpen() = runTest {
+        var remote = FeatureSettings()
+        val editor = FeatureControlsEditor(this, { remote }, { member }, { patch ->
+            assertEquals(mapOf("alerts" to false), patch)
+            remote.copy(alerts = patch.getValue("alerts"))
+        }, { error("unexpected profile write") })
+        editor.refresh()
+        runCurrent()
+        remote = remote.copy(location = false)
+        editor.setFeature("alerts", false)
+        runCurrent()
+        val saved = editor.state.value.settings!!
+        assertFalse(saved.location)
+        assertFalse(saved.alerts)
+    }
+
+    @Test fun cameraChangesBetweenProfileReadAndWrite() = runTest {
+        var remote = member
+        var attempts = 0
+        val editor = FeatureControlsEditor(this, { FeatureSettings() }, { remote },
+            { error("unexpected settings write") }, { update ->
+                if (++attempts == 1) remote = member.copy(notifyCamera = false, notificationRevision = 1)
+                if (update.notificationRevision != remote.notificationRevision)
+                    throw com.ferforastieri.valky.core.network.ApiException("conflict", 409)
+                update.also { remote = it }
+            })
+        editor.refresh()
+        runCurrent()
+        editor.setNotificationOption("location", false)
+        runCurrent()
+        assertEquals(2, attempts)
+        assertFalse(remote.notifyCamera)
+        assertFalse(remote.notifyLocation)
+        assertEquals(remote, editor.state.value.profile)
+    }
+
     @Test fun missingOrFailedProfileBlocksBothWritesUntilRetry() = runTest {
         var remote: TrackedPerson? = member
         var fail = false

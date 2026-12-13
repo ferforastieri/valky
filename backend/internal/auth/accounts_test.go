@@ -63,14 +63,8 @@ func TestPersonalAccountsPairOnceAndReconnectWithoutNewProfile(t *testing.T) {
 		t.Fatal("invite reused")
 	}
 	// Permissions and revocation are effective on already issued browser/native sessions.
-	users, _ := m.Users(ctx)
-	var u ManagedUser
-	for _, item := range users {
-		if item.ID == firstID {
-			u = item
-		}
-	}
 	for _, mode := range []struct{ view, edit bool }{{false, false}, {true, false}, {true, true}, {false, false}} {
+		u := reloadManagedUser(t, m, firstID)
 		u.ViewRules = mode.view
 		u.EditRules = mode.edit
 		if err = m.ManageUser(ctx, u.ID, u, false); err != nil {
@@ -94,6 +88,7 @@ func TestPersonalAccountsPairOnceAndReconnectWithoutNewProfile(t *testing.T) {
 			}
 		}
 	}
+	u := reloadManagedUser(t, m, firstID)
 	u.Enabled = false
 	if err = m.ManageUser(ctx, u.ID, u, false); err != nil {
 		t.Fatal(err)

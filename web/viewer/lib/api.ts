@@ -171,6 +171,8 @@ export interface ManagedUser {
   notifications: boolean;
   alerts: boolean;
 }
+export class PreferencesConflict extends Error {}
+
 export class API {
  admin = false;
  viewRules = false;
@@ -264,6 +266,7 @@ export class API {
   async mutate<T>(path: string, method: string, value?: unknown): Promise<T> {
  const response = await fetch('/api/v1' + path, {method, credentials:'same-origin', headers:{'Content-Type':'application/json','X-Valky-Viewer':'1'}, body:value===undefined?undefined:JSON.stringify(value), signal:AbortSignal.timeout(15000)});
  if(response.status===401) { this.clear(); window.dispatchEvent(new CustomEvent("viewer-expired")); throw new Error("Sessão expirada. Entre novamente."); }
+ if(response.status===409 && path.startsWith('/admin/users/')) throw new PreferencesConflict();
  if(response.status===204) return undefined as T;
  const body=await response.json();if(!response.ok||!body.success) throw new Error(body.message||'Não foi possível salvar.');return body.data;
  }

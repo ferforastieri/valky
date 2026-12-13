@@ -115,7 +115,7 @@ func (m *Manager) ManageUser(ctx context.Context, id string, in ManagedUser, rem
 			return err
 		}
 		if in.NotificationRevision != revision {
-			return fmt.Errorf("notification settings changed, reload the profile")
+			return store.ErrPreferencesChanged
 		}
 		name := strings.TrimSpace(in.Name)
 		if name == "" || len(name) > 100 {
@@ -127,8 +127,8 @@ func (m *Manager) ManageUser(ctx context.Context, id string, in ManagedUser, rem
 				ON CONFLICT(user_id) DO UPDATE SET lights=excluded.lights,tv=excluded.tv,camera=excluded.camera,location=excluded.location,notifications=excluded.notifications,alerts=excluded.alerts,updated_at=excluded.updated_at`,
 				id, in.Lights, in.TV, in.Camera, in.Location, in.Notifications, in.Alerts, time.Now().UTC().Format(time.RFC3339Nano))
 		}
-		if err == nil && !in.Notifications {
-			err = store.ResetNotifications(ctx, tx, id)
+		if err == nil {
+			err = store.AdvancePreferences(ctx, tx, id, !in.Notifications)
 		}
 		if err == nil {
 			_, err = tx.ExecContext(ctx, `UPDATE devices SET is_admin=? WHERE user_id=?`, in.Admin, id)

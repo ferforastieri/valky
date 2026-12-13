@@ -140,14 +140,19 @@ func (s *Service) UpdateUser(ctx context.Context, id string, in User) (User, err
 		return User{}, fmt.Errorf("profile photo is invalid")
 	}
 	now := s.now().UTC().Format(time.RFC3339Nano)
-	result, err := s.store.DB.ExecContext(ctx, `UPDATE users SET name=?,color=?,avatar_data=?,notify_camera=CASE WHEN notification_revision=? THEN ? AND NOT EXISTS(SELECT 1 FROM feature_preferences WHERE user_id=users.id AND notifications=0) ELSE notify_camera END,
- notify_location=CASE WHEN notification_revision=? THEN ? AND NOT EXISTS(SELECT 1 FROM feature_preferences WHERE user_id=users.id AND notifications=0) ELSE notify_location END,
- updated_at=? WHERE id=?`, name, color, avatarData, in.NotificationRevision, boolInt(in.NotifyCamera), in.NotificationRevision, boolInt(in.NotifyLocation), now, id)
+	result, err := s.store.DB.ExecContext(ctx, `UPDATE users SET name=?,color=?,avatar_data=?,
+ notify_camera=? AND NOT EXISTS(SELECT 1 FROM feature_preferences WHERE user_id=users.id AND notifications=0),
+ notify_location=? AND NOT EXISTS(SELECT 1 FROM feature_preferences WHERE user_id=users.id AND notifications=0),
+ notification_revision=notification_revision+1,updated_at=? WHERE id=? AND notification_revision=?`, name, color, avatarData, in.NotifyCamera, in.NotifyLocation, now, id, in.NotificationRevision)
 	if err != nil {
 		return User{}, err
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
-		return User{}, sql.ErrNoRows
+		var exists int
+		if err = s.store.DB.QueryRowContext(ctx, `SELECT 1 FROM users WHERE id=?`, id).Scan(&exists); err != nil {
+			return User{}, err
+		}
+		return User{}, store.ErrPreferencesChanged
 	}
 	return scanUser(s.store.DB.QueryRowContext(ctx, `SELECT id,name,color,avatar_data,enabled,last_latitude,last_longitude,last_accuracy,last_located_at,battery,battery_at,notify_camera,notify_location,notification_revision,created_at,updated_at FROM users WHERE id=?`, id))
 }

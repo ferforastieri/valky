@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/ferforastieri/valky/backend/internal/auth"
+	"github.com/ferforastieri/valky/backend/internal/store"
 )
 
 // managedUserInput separa o que pode ser omitido do que já está gravado. Assim
@@ -112,6 +113,11 @@ func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, errors.New("resource not found"))
 		return
 	}
+	if in.NotificationRevision == nil && current.NotificationRevision != 0 &&
+		(in.Location != nil || in.Notifications != nil || in.Alerts != nil || in.Lights != nil || in.TV != nil || in.Camera != nil) {
+		writeError(w, http.StatusConflict, store.ErrPreferencesChanged)
+		return
+	}
 	update := in.managed(current)
 	// Promover alguém a administrador por uma sessão de consulta exige a senha
 	// de quem está operando: sem isso, o cookie do painel viraria administrador
@@ -125,12 +131,14 @@ func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := s.auth.ManageUser(r.Context(), current.ID, update, false); err != nil {
+		if errors.Is(err, store.ErrPreferencesChanged) {
+			writeError(w, http.StatusConflict, err)
+			return
+		}
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	if !update.Notifications {
-		update.NotificationRevision++
-	}
+	update.NotificationRevision++
 	update.Password = ""
 	update.ActorPassword = ""
 	writeSuccess(w, http.StatusOK, "User updated successfully", update)

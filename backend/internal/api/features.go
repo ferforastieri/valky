@@ -8,23 +8,6 @@ import (
 	"github.com/ferforastieri/valky/backend/internal/features"
 )
 
-type personalFeatureInput struct {
-	Location      *bool `json:"location"`
-	Notifications *bool `json:"notifications"`
-	Alerts        *bool `json:"alerts"`
-}
-
-func (in personalFeatureInput) personal() (features.Personal, error) {
-	if in.Location == nil || in.Notifications == nil || in.Alerts == nil {
-		return features.Personal{}, fmt.Errorf("send location, notifications and alerts")
-	}
-	return features.Personal{
-		Location:      *in.Location,
-		Notifications: *in.Notifications,
-		Alerts:        *in.Alerts,
-	}, nil
-}
-
 func (s *Server) getFeatureSettings(w http.ResponseWriter, r *http.Request) {
 	if s.features == nil {
 		writeError(w, http.StatusServiceUnavailable, fmt.Errorf("settings service is not configured"))
@@ -39,13 +22,12 @@ func (s *Server) setPersonalFeatureSettings(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusServiceUnavailable, fmt.Errorf("settings service is not configured"))
 		return
 	}
-	var in personalFeatureInput
+	var in features.PersonalPatch
 	if !decode(w, r, &in) {
 		return
 	}
-	personal, err := in.personal()
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
+	if in.Location == nil && in.Notifications == nil && in.Alerts == nil {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("send at least one personal preference"))
 		return
 	}
 	accountID := auth.AccountID(r.Context())
@@ -53,8 +35,8 @@ func (s *Server) setPersonalFeatureSettings(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusForbidden, fmt.Errorf("a family profile is required"))
 		return
 	}
-	if _, err = s.features.SetPersonal(r.Context(), accountID, personal); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+	if err := s.features.PatchPersonal(r.Context(), accountID, in); err != nil {
+		respondWithMessage(w, nil, err, "")
 		return
 	}
 	value, err := s.features.Get(r.Context(), accountID, auth.IsAdmin(r.Context()))

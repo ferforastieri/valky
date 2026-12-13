@@ -65,7 +65,10 @@ class SettingsViewModel @Inject constructor(
         _usersBusy.value = true
         viewModelScope.launch { try {
             runCatching { if (remove) api.removeUser(user.id) else api.manageUser(user) }
-                .onSuccess { refreshUsers() }.onFailure { _usersError.value = it.message }
+                .onSuccess { refreshUsers() }.onFailure {
+                    _usersError.value = it.message
+                    if ((it as? com.ferforastieri.valky.core.network.ApiException)?.status == 409) refreshUsers()
+                }
         } finally { _usersBusy.value = false } }
     }
     private val _invitation = MutableStateFlow(InvitationState())

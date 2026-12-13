@@ -70,34 +70,62 @@ func (s *Service) Get(ctx context.Context, userID string, admin bool) (Settings,
 	}, nil
 }
 
-// SetPersonal altera só as três chaves que o membro controla. As chaves de
-// luzes, TV e câmera continuam exclusivas do administrador.
+type PersonalPatch struct {
+	NotificationRevision *int64 `json:"notificationRevision"`
+	Location             *bool  `json:"location"`
+	Notifications        *bool  `json:"notifications"`
+	Alerts               *bool  `json:"alerts"`
+}
+
 func (s *Service) SetPersonal(ctx context.Context, userID string, value Personal) (Personal, error) {
+	return value, s.savePersonal(ctx, userID, PersonalPatch{Location: &value.Location, Notifications: &value.Notifications, Alerts: &value.Alerts})
+}
+
+// Campos ausentes mantêm o valor no banco, mesmo com a tela aberta em outro dispositivo.
+func (s *Service) PatchPersonal(ctx context.Context, userID string, value PersonalPatch) error {
+	// APKs antigos enviam o formulário inteiro sem versão. Só a versão inicial é segura.
+	fields := 0
+	for _, field := range []*bool{value.Location, value.Notifications, value.Alerts} {
+		if field != nil {
+			fields++
+		}
+	}
+	if fields > 1 && value.NotificationRevision == nil {
+		value.NotificationRevision = new(int64)
+	}
+	return s.savePersonal(ctx, userID, value)
+}
+
+func (s *Service) savePersonal(ctx context.Context, userID string, value PersonalPatch) error {
 	if userID == "" {
-		return Personal{}, fmt.Errorf("user is required")
+		return fmt.Errorf("user is required")
 	}
 	tx, err := s.store.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return Personal{}, err
+		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO feature_preferences(user_id,location,notifications,alerts,updated_at) VALUES(?,?,?,?,?)
-		ON CONFLICT(user_id) DO UPDATE SET location=excluded.location, notifications=excluded.notifications, alerts=excluded.alerts, updated_at=excluded.updated_at`,
-		userID, value.Location, value.Notifications, value.Alerts, time.Now().UTC().Format(time.RFC3339Nano),
-	)
-	if err != nil {
-		return Personal{}, fmt.Errorf("save personal feature preferences: %w", err)
-	}
-	if !value.Notifications {
-		if err = store.ResetNotifications(ctx, tx, userID); err != nil {
-			return Personal{}, err
+	if value.NotificationRevision != nil {
+		var revision int64
+		if err = tx.QueryRowContext(ctx, `SELECT notification_revision FROM users WHERE id=?`, userID).Scan(&revision); err != nil {
+			return err
+		}
+		if revision != *value.NotificationRevision {
+			return store.ErrPreferencesChanged
 		}
 	}
-	if err = tx.Commit(); err != nil {
-		return Personal{}, err
+	_, err = tx.ExecContext(ctx, `INSERT INTO feature_preferences(user_id,location,notifications,alerts,updated_at)
+ VALUES(?1,COALESCE(?2,1),COALESCE(?3,1),COALESCE(?4,1),?5)
+ ON CONFLICT(user_id) DO UPDATE SET location=COALESCE(?2,location),
+ notifications=COALESCE(?3,notifications),alerts=COALESCE(?4,alerts),updated_at=excluded.updated_at`,
+		userID, value.Location, value.Notifications, value.Alerts, time.Now().UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		return fmt.Errorf("save personal feature preferences: %w", err)
 	}
-	return value, nil
+	if err = store.AdvancePreferences(ctx, tx, userID, value.Notifications != nil && !*value.Notifications); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Service) loadFlags(ctx context.Context, userID string) (Flags, error) {

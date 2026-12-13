@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -231,13 +232,18 @@ func TestNotificationResetSurvivesReopen(t *testing.T) {
 			}
 			check(false)
 			save(true)
-			if _, err = tr.UpdateUser(ctx, "ana", old); err != nil {
+			if _, err = tr.UpdateUser(ctx, "ana", old); !errors.Is(err, store.ErrPreferencesChanged) {
 				t.Fatal(err)
 			}
 			if err = auth.NewManager(s.store, time.Hour).ManageUser(ctx, "ana", stale, false); err == nil {
 				t.Fatal("accepted stale administrator form")
 			}
 			check(true)
+			fresh, err = tr.CurrentUser(ctx, "ana")
+			if err != nil {
+				t.Fatal(err)
+			}
+			fresh.NotifyCamera, fresh.NotifyLocation = true, true
 			if _, err = tr.UpdateUser(ctx, "ana", fresh); err != nil {
 				t.Fatal(err)
 			}

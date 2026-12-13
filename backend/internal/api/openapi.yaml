@@ -33,7 +33,7 @@ paths:
                 admin: {type: boolean}
                 actorPassword: {type: string, description: Senha de quem está operando o painel; obrigatória quando uma sessão de consulta promove alguém a administrador.}
                 devices: {type: integer, readOnly: true}
-                notificationRevision: {type: integer, format: int64, description: Versão do perfil para evitar restaurar alertas antigos.}
+                notificationRevision: {type: integer, format: int64, description: Versão que avança ao salvar o perfil ou seus controles. Reenvie o valor da leitura.}
                 notifyCamera: {type: boolean, description: Sub-opção de Notificações; recebe alertas de câmera.}
                 notifyLocation: {type: boolean, description: Sub-opção de Notificações; recebe chegada/saída de áreas e bateria fraca.}
                 lights: {type: boolean, description: Mostra o módulo de luzes para esta pessoa. O administrador sempre vê.}
@@ -43,6 +43,7 @@ paths:
                 notifications: {type: boolean, description: "Master de push desta pessoa; desligado, não envia push, esconde a central de eventos e desliga os dois alertas."}
                 alerts: {type: boolean, description: Mostra a área de alertas desta pessoa; não altera o push.}
       responses:
+        '409': {description: Perfil alterado. Recarregue antes de reaplicar a edição.}
         '200': {description: Updated}
         '400': {description: Invalid input or last active administrator}
         '403': {description: Administrator required}
@@ -429,7 +430,9 @@ paths:
       summary: Update a family user as administrator
       parameters: [{$ref: '#/components/parameters/id'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}}
-      responses: {'200': {description: Updated user, content: {application/json: {schema: {$ref: '#/components/schemas/APIResponse'}}}}}
+      responses:
+        '409': {description: Perfil alterado. Recarregue antes de reaplicar a edição.}
+        '200': {description: Updated user, content: {application/json: {schema: {$ref: '#/components/schemas/APIResponse'}}}}
   /users/{id}/history:
     get:
       summary: List a consolidated family location timeline, newest first
@@ -447,7 +450,9 @@ paths:
     put:
       summary: Update the family user linked to the authenticated phone
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}}
-      responses: {'200': {description: Updated user, content: {application/json: {schema: {$ref: '#/components/schemas/APIResponse'}}}}}
+      responses:
+        '409': {description: Perfil alterado. Recarregue antes de reaplicar a edição.}
+        '200': {description: Updated user, content: {application/json: {schema: {$ref: '#/components/schemas/APIResponse'}}}}
   /me/location:
     post:
       summary: Record the authenticated device user's location
@@ -609,9 +614,19 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/PersonalFeatures'}
+            schema:
+              type: object
+              description: Envie apenas o controle alterado. Para vários controles envie também a versão de /me (ausente equivale a zero).
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                notificationRevision: {type: integer, format: int64}
+                location: {type: boolean}
+                notifications: {type: boolean}
+                alerts: {type: boolean}
       responses:
         '200': {description: Personal preferences saved, content: {application/json: {schema: {$ref: '#/components/schemas/FeatureSettingsResponse'}}}}
+        '409': {description: Perfil alterado. Recarregue antes de reaplicar a edição.}
         '400': {description: Missing preference, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
         '403': {description: Family profile required, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
   /detections:
@@ -1038,6 +1053,9 @@ components:
         color: {type: string}
         avatarData: {type: string, description: Reduced JPEG profile image encoded as a data URL}
         enabled: {type: boolean}
+        notificationRevision: {type: integer, format: int64, description: Reenvie a versão atual ao atualizar o perfil.}
+        notifyCamera: {type: boolean}
+        notifyLocation: {type: boolean}
     ChangePassword:
       type: object
       required: [currentPassword, newPassword]
@@ -1200,7 +1218,7 @@ components:
         credentialsConfigured: {type: boolean, readOnly: true}
         password: {type: string, format: password, writeOnly: true, description: Optional administrator credential reset; revokes all user sessions}
         devices: {type: integer, readOnly: true}
-        notificationRevision: {type: integer, format: int64, description: Versão do perfil para evitar restaurar alertas antigos.}
+        notificationRevision: {type: integer, format: int64, description: Versão que avança ao salvar o perfil ou seus controles. Reenvie o valor da leitura.}
         notifyCamera: {type: boolean}
         notifyLocation: {type: boolean}
         lights: {type: boolean}

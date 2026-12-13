@@ -33,6 +33,7 @@ import (
 	"github.com/ferforastieri/valky/backend/internal/preferences"
 	"github.com/ferforastieri/valky/backend/internal/remote"
 	"github.com/ferforastieri/valky/backend/internal/rules"
+	"github.com/ferforastieri/valky/backend/internal/store"
 	"github.com/ferforastieri/valky/backend/internal/tracking"
 	"github.com/ferforastieri/valky/backend/internal/updater"
 	"github.com/ferforastieri/valky/backend/internal/updates"
@@ -1483,6 +1484,10 @@ func respond(w http.ResponseWriter, value any, err error) {
 func respondWithMessage(w http.ResponseWriter, value any, err error, message string) {
 	if err == nil {
 		writeSuccess(w, http.StatusOK, message, value)
+		return
+	}
+	if errors.Is(err, store.ErrPreferencesChanged) {
+		writeError(w, http.StatusConflict, err)
 		return
 	}
 	if errors.Is(err, sql.ErrNoRows) {

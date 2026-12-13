@@ -1,5 +1,5 @@
 import { styleSelects } from "./lib/select";
-import { API, labels, escape as e, date, clock, key } from "./lib/api";
+import { API, PreferencesConflict, labels, escape as e, date, clock, key } from "./lib/api";
 import type {
   ManagedUser,
   Camera,
@@ -1194,10 +1194,19 @@ function editUser(user: ManagedUser) {
       });
       if (form.isConnected) dialog.close();
       await renderUsers();
-    } catch (error) { if (form.isConnected) $('#user-result').textContent = (error as Error).message; }
-    finally { buttons.forEach(button => button.disabled = false); }
+    } catch (error) {
+      if (!form.isConnected) return;
+      if (error instanceof PreferencesConflict) {
+        form.dataset.conflict = "true";
+        $('#user-result').textContent = 'Perfil alterado em outro dispositivo. Feche e reabra a pessoa para refazer a edição.';
+        await renderUsers();
+        return;
+      }
+      $('#user-result').textContent = (error as Error).message;
+    }
+    finally { if (!form.dataset.conflict) buttons.forEach(button => button.disabled = false); }
   };
-  form.onsubmit = event => { event.preventDefault(); void run(false); };
+  form.onsubmit = event => { event.preventDefault(); if (!form.dataset.conflict) void run(false); };
   $('#remove-user').onclick = () => { $('#remove-confirm').hidden = false; $('#confirm-remove').focus(); };
   $('#cancel-remove').onclick = () => { $('#remove-confirm').hidden = true; $('#remove-user').focus(); };
   $('#confirm-remove').onclick = () => void run(true);

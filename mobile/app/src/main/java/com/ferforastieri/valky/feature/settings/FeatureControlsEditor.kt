@@ -1,7 +1,7 @@
 package com.ferforastieri.valky.feature.settings
 
 import com.ferforastieri.valky.core.model.FeatureSettings
-import com.ferforastieri.valky.core.model.PersonalFeatures
+import com.ferforastieri.valky.core.network.ApiException
 import com.ferforastieri.valky.core.model.TrackedPerson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +25,7 @@ internal class FeatureControlsEditor(
     private val scope: CoroutineScope,
     private val loadSettings: suspend () -> FeatureSettings,
     private val loadProfile: suspend () -> TrackedPerson?,
-    private val saveSettings: suspend (PersonalFeatures) -> FeatureSettings,
+    private val saveSettings: suspend (Map<String, Boolean>) -> FeatureSettings,
     private val saveProfile: suspend (TrackedPerson) -> TrackedPerson,
 ) {
     private val current = MutableStateFlow(FeatureControlsState())
@@ -42,26 +42,35 @@ internal class FeatureControlsEditor(
         submit { FeatureControlsState(loadSettings(), profile()) }
     }
 
-    fun setFeature(key: String, enabled: Boolean) = edit { settings, person ->
-        val personal = settings.personal
-        val updated = saveSettings(
-            when (key) {
-                "location" -> personal.copy(location = enabled)
-                "notifications" -> personal.copy(notifications = enabled)
-                else -> personal.copy(alerts = enabled)
-            },
-        )
-        FeatureControlsState(updated, if (key == "notifications") profile() else person)
+    fun setFeature(key: String, enabled: Boolean) = edit { _, _ ->
+        require(key in setOf("location", "notifications", "alerts"))
+        val updated = saveSettings(mapOf(key to enabled))
+        FeatureControlsState(updated, profile())
     }
 
     fun setNotificationOption(key: String, enabled: Boolean) {
         if (current.value.settings?.notifications != true) return
-        edit { settings, person ->
-            val fresh = profile()
-            require(fresh.id == person.id && fresh.notificationRevision == person.notificationRevision)
-            val updated = if (key == "camera") fresh.copy(notifyCamera = enabled)
-                else fresh.copy(notifyLocation = enabled)
-            FeatureControlsState(settings, saveProfile(updated))
+        edit { _, person ->
+            suspend fun save(): TrackedPerson {
+                val fresh = profile()
+                require(fresh.id == person.id)
+                // Nunca religar uma opção com autorização anterior ao desligamento geral.
+                if (enabled) require(fresh.notificationRevision == person.notificationRevision)
+                val updated = when (key) {
+                    "camera" -> fresh.copy(notifyCamera = enabled)
+                    "location" -> fresh.copy(notifyLocation = enabled)
+                    else -> error("unknown notification option")
+                }
+                return saveProfile(updated)
+            }
+            val updated = try {
+                save()
+            } catch (e: ApiException) {
+                if (e.status != 409 || enabled) throw e
+                // Uma única nova tentativa, reaplicando só o desligamento ao perfil atual.
+                save()
+            }
+            FeatureControlsState(loadSettings(), updated)
         }
     }
 
