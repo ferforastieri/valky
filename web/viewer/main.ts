@@ -1,3 +1,4 @@
+import { navigation, type Access } from "./lib/navigation";
 import { styleSelects } from "./lib/select";
 import { API, PreferencesConflict, labels, escape as e, date, clock, key } from "./lib/api";
 import type {
@@ -42,13 +43,12 @@ let events: Event[] = [];
 let people: Person[] = [];
 let places: Place[] = [];
 let rules: Rule[] = [];
-// Sem resposta do servidor, tudo fica ligado: o painel nunca esconde uma seção
-// por causa de uma falha de rede.
-let features: FeatureSettings = {
-  lights: true, tv: true, camera: true, location: true, notifications: true, alerts: true,
-  personal: { location: true, notifications: true, alerts: true },
-  effective: { lights: true, tv: true, camera: true, location: true, notifications: true, alerts: true },
+// Cada sessão começa sem atalhos de outra pessoa.
+const initialAccess: Access = {
+  lights: false, tv: false, camera: false, location: false, notifications: false, alerts: false,
 };
+let access = initialAccess;
+let detailAccess: keyof Access | undefined;
 let chartHours = 12;
 let chartRequest = 0;
 let page = "overview";
@@ -228,7 +228,7 @@ function disposeView() {
   viewCleanups.splice(0).forEach((fn) => fn());
 }
 function render() {
-  applyFeatureVisibility();
+  const noModules = applyFeatureVisibility();
   const active = document.activeElement;
   const focused =
     active instanceof HTMLInputElement && main.contains(active)
@@ -243,19 +243,19 @@ function render() {
   let content = "";
   if (page === "overview") {
     const stats = [
-      ...(features.effective.camera ? [[
+      ...(access.camera ? [[
         "Câmeras disponíveis",
         cameras.filter((c) => c.setupStatus === "ready").length,
         `${cameras.length} cadastradas`,
         "camera",
       ]] : []),
-      ...(features.effective.notifications ? [[
+      ...(access.notifications ? [[
         "Eventos recentes",
         events.length,
         "Últimos registros recebidos",
         "bell",
       ]] : []),
-      ...(features.effective.location ? [[
+      ...(access.location ? [[
         "Família",
         people.length,
         `${people.filter((p) => p.lastLocatedAt).length} com localização`,
@@ -263,27 +263,27 @@ function render() {
       ]] : []),
       ...(api.viewRules ? [["Regras", rules.length, "Configuradas no aplicativo", "rule"]] : []),
     ];
-    const activityPanel = features.effective.notifications
+    const activityPanel = access.notifications
       ? `<section class="activity-summary"><div class="section-title"><h2>Atividade registrada</h2><select id="activity-hours" aria-label="Período da atividade">${[12,24,36,48].map(h => `<option value="${h}" ${chartHours === h ? 'selected' : ''}>Últimas ${h} horas</option>`).join('')}</select></div><div id="activity-chart" class="panel panel-pad" aria-live="polite">Carregando atividade…</div></section>`
       : "";
-    const devicesTitle = features.effective.camera || features.effective.lights || features.effective.tv
+    const devicesTitle = access.camera || access.lights || access.tv
       ? `<div class="section-title"><h2>Um olhar em casa</h2><a class="text-link" href="#devices">Todos os dispositivos →</a></div>`
       : "";
-    const cameraSection = features.effective.camera ? cameraGrid(cameras.slice(0, 3)) : "";
-    const lightsSection = features.effective.lights && lights.length ? `<div class="section-title compact"><h2>Iluminação</h2></div>${lightGrid(lights.slice(0,4))}` : "";
-    const eventsSection = features.effective.notifications
+    const cameraSection = access.camera ? cameraGrid(cameras.slice(0, 3)) : "";
+    const lightsSection = access.lights && lights.length ? `<div class="section-title compact"><h2>Iluminação</h2></div>${lightGrid(lights.slice(0,4))}` : "";
+    const eventsSection = access.notifications
       ? `<section><div class="section-title"><h2>Aconteceu por aqui</h2><a class="text-link" href="#events">Ver eventos →</a></div>${activity(events.slice(0, 5))}</section>`
       : "";
-    const familySection = features.effective.location
+    const familySection = access.location
       ? `<section><div class="section-title"><h2>Família</h2><a class="text-link" href="#family">Abrir mapa →</a></div>${people.length ? members(people.slice(0, 3)) : empty("Aguardando a família", "Os aparelhos vinculados aparecerão aqui.")}</section>`
       : "";
     const bottom = eventsSection + familySection;
-    content = `<div class="stats">${stats.map(([label, value, hint, ico]) => `<div class="stat"><div class="stat-label">${label}${icon(String(ico), "stat-icon")}</div><div class="stat-value">${value}</div><small>${hint}</small></div>`).join("")}</div>${activityPanel}${devicesTitle}${cameraSection}${lightsSection}${bottom ? `<div class="dashboard-bottom">${bottom}</div>` : ""}`;
+    content = noModules && !api.viewRules ? empty("Nenhum módulo disponível", "Você ainda pode abrir Sistema, trocar o tema ou sair.") : `<div class="stats">${stats.map(([label, value, hint, ico]) => `<div class="stat"><div class="stat-label">${label}${icon(String(ico), "stat-icon")}</div><div class="stat-value">${value}</div><small>${hint}</small></div>`).join("")}</div>${activityPanel}${devicesTitle}${cameraSection}${lightsSection}${bottom ? `<div class="dashboard-bottom">${bottom}</div>` : ""}`;
   } else if (page === "devices") {
     const sections: string[] = [];
-    if (features.effective.camera) sections.push(`<div class="section-title"><h2>Câmeras</h2></div>${cameraGrid(cameras)}`);
-    if (features.effective.lights) sections.push(`<div class="section-title devices-light-title"><h2>Iluminação</h2><small>Cadastro e configuração ficam no aplicativo Android.</small></div>${lightGrid(lights)}`);
-    if (features.effective.tv) sections.push(`<div class="section-title devices-light-title"><h2>Controle remoto</h2><small>Cadastro e pareamento ficam no aplicativo Android.</small></div>${remoteGrid(remotes)}`);
+    if (access.camera) sections.push(`<div class="section-title"><h2>Câmeras</h2></div>${cameraGrid(cameras)}`);
+    if (access.lights) sections.push(`<div class="section-title devices-light-title"><h2>Iluminação</h2><small>Cadastro e configuração ficam no aplicativo Android.</small></div>${lightGrid(lights)}`);
+    if (access.tv) sections.push(`<div class="section-title devices-light-title"><h2>Controle remoto</h2><small>Cadastro e pareamento ficam no aplicativo Android.</small></div>${remoteGrid(remotes)}`);
     content = sections.join("");
   }
   else if (page === "events")
@@ -308,7 +308,7 @@ function render() {
   else if (page === "system")
     content = `<div id="system-content" class="loading"><span class="spinner"></span>Consultando instalação…</div>`;
   main.innerHTML = head(page) + content;
-  if (page === "overview") {
+  if (page === "overview" && access.notifications) {
     void refreshChart();
     $("#activity-hours").addEventListener("change", event => {
       chartHours = Number((event.target as HTMLSelectElement).value);
@@ -485,14 +485,16 @@ function dl(rows: [string, string][]) {
   return `<dl class="data-list">${rows.map(([name, value]) => `<div><dt>${e(name)}</dt><dd>${e(value)}</dd></div>`).join("")}</dl>`;
 }
 function closeDetails() {
+  detailAccess = undefined;
   dialogVersion++;
   modalController.abort();
   modalController = new AbortController();
   modalCleanups.splice(0).forEach((fn) => fn());
   $("#detail-body").replaceChildren();
 }
-function openDetails(title: string, kicker: string) {
+function openDetails(title: string, kicker: string, required?: keyof Access) {
   closeDetails();
+  detailAccess = required;
   dialog.classList.remove("remote-open");
   $("#detail-title").textContent = title;
   $("#detail-kicker").textContent = kicker;
@@ -504,7 +506,7 @@ function openDetails(title: string, kicker: string) {
 async function cameraDetails(id: string) {
   const c = cameras.find((c) => c.id === id);
   if (!c) return;
-  openDetails(c.name, "CÂMERA");
+  openDetails(c.name, "CÂMERA", "camera");
   $("#detail-body").innerHTML =
     `<div class="media-stage"><video id="live-video" autoplay muted controls playsinline></video></div><p id="live-status" class="notice" role="status">Conectando…</p><div class="media-actions"><button id="restart-live">Reconectar vídeo</button></div>${dl(
       [
@@ -552,7 +554,7 @@ const lightModeValues = new Map<string, { color: number; white: number }>();
 function lightDetails(id: string) {
   const light = lights.find((item) => item.id === id);
   if (!light) return;
-  openDetails(light.name, "ILUMINAÇÃO");
+  openDetails(light.name, "ILUMINAÇÃO", "lights");
   const caps = light.capabilities || { brightness: true, colorTemperature: true, color: true };
   const disabled = light.state.online ? "" : "disabled";
   const memory = lightModeValues.get(id) || { color: light.state.color.value || light.state.brightness, white: light.state.brightness };
@@ -643,7 +645,7 @@ function lightDetails(id: string) {
 function remoteDetails(id: string) {
   const remote = remotes.find((item) => item.id === id);
   if (!remote) return;
-  openDetails(remote.name, "CONTROLE REMOTO");
+  openDetails(remote.name, "CONTROLE REMOTO", "tv");
   dialog.classList.add("remote-open");
   const ready = remote.tokenConfigured;
   // Teclado numérico em 3x4 (como no aplicativo): 1-9, apagar, 0 e enter.
@@ -744,7 +746,7 @@ function remoteDetails(id: string) {
   });
 }
 async function eventDetails(id: string) {
-  const version = openDetails("Evento", "ACONTECIMENTO");
+  const version = openDetails("Evento", "ACONTECIMENTO", "notifications");
   try {
     const ev = await api.get<Event>(
       `/events/${key(id)}`,
@@ -792,7 +794,7 @@ async function eventDetails(id: string) {
 async function personDetails(id: string) {
   const person = people.find(p => p.id === id);
   if (!person) return;
-  const version = openDetails(person.name, "HISTÓRICO DE LOCALIZAÇÃO");
+  const version = openDetails(person.name, "HISTÓRICO DE LOCALIZAÇÃO", "location");
   $("#detail-body").innerHTML = `<div class="location-history-layout">
     <div class="location-history-map-panel"><div id="history-map" class="map history-map" aria-label="Mapa do histórico de localização" hidden></div>
       <p id="history-map-message" class="muted" role="status"></p>
@@ -862,7 +864,7 @@ async function personDetails(id: string) {
 async function placeDetails(id: string) {
   const place = places.find((p) => p.id === id);
   if (!place) return;
-  const version = openDetails(place.name, "ÁREA DA FAMÍLIA");
+  const version = openDetails(place.name, "ÁREA DA FAMÍLIA", "location");
   $("#detail-body").innerHTML = `${dl([
     ["Raio", `${place.radiusMeters} m`],
     ["Estado", place.enabled ? "Ativa" : "Desativada"],
@@ -881,7 +883,7 @@ async function placeDetails(id: string) {
 async function ruleDetails(id: string) {
   const r = rules.find((r) => r.id === id);
   if (!r) return;
-  openDetails(r.name, "REGRA DE MONITORAMENTO");
+  openDetails(r.name, "REGRA DE MONITORAMENTO", "camera");
   $("#detail-body").innerHTML = `${dl([
     ["Câmera", cameraName(r.cameraId)],
     ["Detectores", r.detectorTypes.map((d) => labels[d] || d).join(", ")],
@@ -953,9 +955,15 @@ async function refresh(force = false) {
     if (i === 4) people = value as Person[];
     if (i === 5) places = value as Place[];
     if (i === 6) rules = value as Rule[];
-    if (i === 7) features = value as FeatureSettings;
+    if (i === 7) {
+      access = (value as FeatureSettings).effective;
+      if (detailAccess && !access[detailAccess]) {
+        dialog.close();
+        closeDetails();
+      }
+    }
   });
-  const next = JSON.stringify([cameras, lights, remotes, events, people, places, rules, features, api.admin, api.viewRules, api.editRules]);
+  const next = JSON.stringify([cameras, lights, remotes, events, people, places, rules, access, api.admin, api.viewRules, api.editRules]);
   if (next !== signature || !hasLoaded || force) {
     signature = next;
     hasLoaded = true;
@@ -968,11 +976,11 @@ async function refresh(force = false) {
     ? "Alguns dados não puderam ser atualizados. Tentaremos novamente automaticamente."
     : "";
   $("#count-devices").textContent = String(
-    (features.effective.camera ? cameras.length : 0) +
-    (features.effective.lights ? lights.length : 0) +
-    (features.effective.tv ? remotes.length : 0),
+    (access.camera ? cameras.length : 0) +
+    (access.lights ? lights.length : 0) +
+    (access.tv ? remotes.length : 0),
   );
-  $("#count-events").textContent = features.effective.notifications
+  $("#count-events").textContent = access.notifications
     ? String(events.filter((ev) => !ev.acknowledgedAt).length || "")
     : "";
   refreshing = false;
@@ -983,6 +991,11 @@ function enter() {
   alive.abort();
   alive = new AbortController();
   $("#login").hidden = true;
+  access = initialAccess;
+  for (const link of document.querySelectorAll<HTMLElement>("nav [data-page]")) {
+    link.hidden = link.dataset.page !== "system";
+    link.removeAttribute("aria-current");
+  }
   $("#application").hidden = false;
   hasLoaded = false;
   page = selectedPage();
@@ -1056,20 +1069,19 @@ function selectedPage() {
   const hash = window.location.hash.slice(1);
   if (hash === "places") return "family";
   if (hash === "rules" || hash === "cameras") return "devices";
-  return messages[hash] ? hash : "overview";
+  return Object.hasOwn(messages, hash) ? hash : "overview";
 }
 
 function applyFeatureVisibility() {
-  const visible: Record<string, boolean> = {
-    devices: features.effective.lights || features.effective.tv || features.effective.camera,
-    events: features.effective.notifications,
-    family: features.effective.location,
-  };
-  for (const [id, on] of Object.entries(visible)) {
-    const link = document.querySelector<HTMLElement>(`a[data-page="${id}"]`);
-    if (link) link.hidden = !on;
+  const next = navigation(page, access);
+  for (const link of document.querySelectorAll<HTMLElement>("nav [data-page]")) {
+    link.hidden = !next.visible[link.dataset.page!];
   }
-  if (visible[page] === false) page = "overview";
+  if (next.page !== page) {
+    page = next.page;
+    history.replaceState(history.state, "", "#" + page);
+  }
+  return next.empty;
 }
 window.addEventListener("hashchange", () => {
   page = selectedPage();

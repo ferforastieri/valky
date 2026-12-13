@@ -79,7 +79,6 @@ class MainViewModel @Inject constructor(
     val language = preferences.language.stateIn(viewModelScope, SharingStarted.Eagerly, "system")
 
     init {
-        if (_paired.value) viewModelScope.launch { runCatching { api.featureSettings() } }
         // Localização desligada pelo administrador (ou pelo próprio membro)
         // para o rastreamento na hora, inclusive se o serviço já estava ativo.
         viewModelScope.launch {
@@ -114,6 +113,10 @@ class MainViewModel @Inject constructor(
         _pendingCamera.value = cameraId?.takeIf(String::isNotBlank) ?: sectionCameraId?.takeIf(String::isNotBlank) ?: deepCameraId?.takeIf(String::isNotBlank)
         _pendingEvent.value = if (_pendingCamera.value == null) eventId?.takeIf(String::isNotBlank) ?: deepLinkId?.takeIf(String::isNotBlank) else null
         _pendingSection.value = if (_pendingCamera.value == null) sectionRoute?.takeIf(String::isNotBlank) else null
+    }
+
+    suspend fun refreshNavigation() {
+        if (_paired.value) runCatching { api.featureSettings() }
     }
 
     fun refreshEverything() {
