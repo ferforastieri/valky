@@ -104,6 +104,34 @@ import kotlinx.serialization.json.JsonElement
 
 @Serializable data class SessionPermissions(val admin:Boolean=false,val readOnly:Boolean=false,val viewRules:Boolean=false,val editRules:Boolean=false,val username:String="",val credentialsConfigured:Boolean=false)
 
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@Serializable data class FeatureFlags(
+    @kotlinx.serialization.EncodeDefault val lights: Boolean = true,
+    @kotlinx.serialization.EncodeDefault val tv: Boolean = true,
+    @kotlinx.serialization.EncodeDefault val camera: Boolean = true,
+    @kotlinx.serialization.EncodeDefault val location: Boolean = true,
+    @kotlinx.serialization.EncodeDefault val notifications: Boolean = true,
+    @kotlinx.serialization.EncodeDefault val alerts: Boolean = true,
+)
+
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@Serializable data class PersonalFeatures(
+    @kotlinx.serialization.EncodeDefault val location: Boolean = true,
+    @kotlinx.serialization.EncodeDefault val notifications: Boolean = true,
+    @kotlinx.serialization.EncodeDefault val alerts: Boolean = true,
+)
+
+@Serializable data class FeatureSettings(
+    val lights: Boolean = true,
+    val tv: Boolean = true,
+    val camera: Boolean = true,
+    val location: Boolean = true,
+    val notifications: Boolean = true,
+    val alerts: Boolean = true,
+    val personal: PersonalFeatures = PersonalFeatures(),
+    val effective: FeatureFlags = FeatureFlags(),
+)
+
 @Serializable data class AlertPresentation(
     val notificationTitle: String = "",
     val notificationBody: String = "",

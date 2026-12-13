@@ -62,7 +62,7 @@ import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.util.BoundingBox
 
 @Composable
-fun PeopleScreen(onPerson: (String) -> Unit = {}, vm: PeopleViewModel = hiltViewModel()) {
+fun PeopleScreen(onPerson: (String) -> Unit = {}, alertsEnabled: Boolean = true, vm: PeopleViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val locationStatus by LocationTrackingStatus.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(vm) {
@@ -167,7 +167,8 @@ fun PeopleScreen(onPerson: (String) -> Unit = {}, vm: PeopleViewModel = hiltView
         onCreate = { areasOpen = false; areaPickerOpen = true },
         onEdit = { areasOpen = false; placeEditor = it },
         onDelete = { areasOpen = false; deletingPlace = it },
-        onAlerts = { areasOpen = false; alertsOpen = true },
+        onAlerts = { areasOpen = false; if (alertsEnabled) alertsOpen = true },
+        alertsEnabled = alertsEnabled,
     )
     if (alertsOpen) LocationAlertsSheet(vm) { alertsOpen = false }
     deletingPlace?.let { place ->
@@ -522,11 +523,12 @@ private fun AreasSheet(
     onEdit: (TrackedPlace) -> Unit,
     onDelete: (TrackedPlace) -> Unit,
     onAlerts: () -> Unit = {},
+    alertsEnabled: Boolean = true,
 ) = ValkyBottomSheet(
     title = "Áreas",
     onDismiss = onDismiss,
     actions = {
-        TextButton(onClick = onAlerts) { Text("Notificação de localização") }
+        if (alertsEnabled) TextButton(onClick = onAlerts) { Text("Notificação de localização") }
         Button(onClick = onCreate, enabled = !busy) { Text("Cadastrar área") }
     },
 ) {

@@ -37,6 +37,7 @@ fun ValkyTopBar(
     title: String,
     onNotifications: () -> Unit,
     notificationsSelected: Boolean = false,
+    notificationsEnabled: Boolean = true,
     unreadNotifications: Int = 0,
     modifier: Modifier = Modifier,
     actions: (@Composable () -> Unit)? = null,
@@ -63,7 +64,7 @@ fun ValkyTopBar(
                 overflow = TextOverflow.Ellipsis,
             )
             actions?.invoke()
-            Box(
+            if (notificationsEnabled) Box(
                 modifier = Modifier.size(40.dp).clickable(onClick = onNotifications),
                 contentAlignment = Alignment.Center,
             ) {

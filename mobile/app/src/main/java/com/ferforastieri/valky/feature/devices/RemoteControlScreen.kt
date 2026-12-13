@@ -84,6 +84,7 @@ fun RemoteControlScreen(
     onBack: () -> Unit,
     onNotifications: () -> Unit = {},
     unreadNotifications: Int = 0,
+    notificationsEnabled: Boolean = true,
     vm: RemoteControlViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -95,6 +96,7 @@ fun RemoteControlScreen(
             title = remote?.name ?: stringResource(R.string.remote_control),
             onNotifications = onNotifications,
             unreadNotifications = unreadNotifications,
+            notificationsEnabled = notificationsEnabled,
         )
         // Conteúdo com a mesma margem lateral das outras telas.
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {

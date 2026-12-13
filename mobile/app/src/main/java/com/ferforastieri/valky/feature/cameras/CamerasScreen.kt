@@ -356,6 +356,7 @@ fun CameraLiveScreen(
     onBack: () -> Unit = {},
     onNotifications: () -> Unit = {},
     unreadNotifications: Int = 0,
+    notificationsEnabled: Boolean = true,
     vm:CameraLiveViewModel=hiltViewModel(),
 ) {
     // O canal e a busca da câmera sobem AQUI, antes de qualquer "carregando":
@@ -390,6 +391,7 @@ fun CameraLiveScreen(
             title = camera?.name ?: stringResource(R.string.live),
             onNotifications = onNotifications,
             unreadNotifications = unreadNotifications,
+            notificationsEnabled = notificationsEnabled,
             actions = {
                 if (camera?.setupStatus == "ready") {
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {

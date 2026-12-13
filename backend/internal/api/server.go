@@ -25,6 +25,7 @@ import (
 	"github.com/ferforastieri/valky/backend/internal/camera"
 	"github.com/ferforastieri/valky/backend/internal/detector"
 	"github.com/ferforastieri/valky/backend/internal/event"
+	"github.com/ferforastieri/valky/backend/internal/features"
 	"github.com/ferforastieri/valky/backend/internal/light"
 	"github.com/ferforastieri/valky/backend/internal/light/tuyaimport"
 	"github.com/ferforastieri/valky/backend/internal/media"
@@ -65,6 +66,7 @@ type Server struct {
 	operations       map[string]CameraOperation
 	updates          *updates.Service
 	preferences      *preferences.Service
+	features         *features.Service
 	tracking         *tracking.Service
 	lights           *light.Service
 	lightImport      lightImporter
@@ -93,6 +95,7 @@ func NewServer(a *auth.Manager, c *camera.Repository, o *camera.ONVIFClient, m *
 func (s *Server) SetUpdates(service *updates.Service)         { s.updates = service }
 func (s *Server) SetUpdater(client *updater.Client)           { s.updater = client }
 func (s *Server) SetPreferences(service *preferences.Service) { s.preferences = service }
+func (s *Server) SetFeatures(service *features.Service)       { s.features = service }
 func (s *Server) SetTracking(service *tracking.Service)       { s.tracking = service }
 func (s *Server) SetLights(service *light.Service) {
 	s.lights = service
@@ -233,6 +236,9 @@ func (s *Server) Handler() http.Handler {
 	protected.Handle("PUT /settings/retention", s.auth.RequireAdmin(http.HandlerFunc(s.setRetention)))
 	protected.HandleFunc("GET /settings/location-alerts", s.getLocationAlerts)
 	protected.Handle("PUT /settings/location-alerts", s.auth.RequireAdmin(http.HandlerFunc(s.setLocationAlerts)))
+	protected.HandleFunc("GET /settings/features", s.getFeatureSettings)
+	protected.Handle("PUT /settings/features", s.auth.RequireAdmin(http.HandlerFunc(s.setFeatureSettings)))
+	protected.HandleFunc("PUT /settings/features/personal", s.setPersonalFeatureSettings)
 	protected.HandleFunc("GET /system/update", s.systemUpdate)
 	protected.Handle("POST /system/update", s.auth.RequireAdmin(http.HandlerFunc(s.startSystemUpdate)))
 	protected.Handle("/realtime", s.hub)

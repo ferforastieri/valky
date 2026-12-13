@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -45,38 +46,55 @@ fun DevicesScreen(
     onRemote: (String) -> Unit,
     onLight: (String) -> Unit,
     initialPage: Int = 0,
+    camerasEnabled: Boolean = true,
+    lightsEnabled: Boolean = true,
+    remotesEnabled: Boolean = true,
 ) {
-    val pagerState = rememberPagerState(initialPage = initialPage.coerceIn(0, 2)) { 3 }
+    val kinds = deviceKinds.filter {
+        when (it.key) {
+            "cameras" -> camerasEnabled
+            "lights" -> lightsEnabled
+            else -> remotesEnabled
+        }
+    }
+    if (kinds.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.feature_no_modules), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        return
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage.coerceIn(0, kinds.lastIndex)) { kinds.size }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
             DeviceKindSelector(
+                kinds = kinds,
                 selected = pagerState.currentPage,
                 onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
             )
         }
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
-            when (page) {
-                0 -> CamerasScreen(onCamera = onCamera, canManage = admin)
-                1 -> LightsScreen(admin = admin, onLight = onLight)
+            when (kinds[page].key) {
+                "cameras" -> CamerasScreen(onCamera = onCamera, canManage = admin)
+                "lights" -> LightsScreen(admin = admin, onLight = onLight)
                 else -> RemotesScreen(admin = admin, onRemote = onRemote)
             }
         }
     }
 }
 
-private data class DeviceKind(val icon: ImageVector, val label: Int)
+private data class DeviceKind(val key: String, val icon: ImageVector, val label: Int)
 
 private val deviceKinds = listOf(
-    DeviceKind(Lucide.Camera, R.string.cameras),
-    DeviceKind(Lucide.Lightbulb, R.string.lighting),
-    DeviceKind(Lucide.Tv, R.string.remote_control),
+    DeviceKind("cameras", Lucide.Camera, R.string.cameras),
+    DeviceKind("lights", Lucide.Lightbulb, R.string.lighting),
+    DeviceKind("remotes", Lucide.Tv, R.string.remote_control),
 )
 
 // Same shape and rhythm as the bottom FloatingDock so both feel like one
 // navigation system.
 @Composable
-private fun DeviceKindSelector(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun DeviceKindSelector(kinds: List<DeviceKind>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(30.dp),
@@ -90,7 +108,7 @@ private fun DeviceKindSelector(selected: Int, onSelect: (Int) -> Unit, modifier:
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            deviceKinds.forEachIndexed { index, kind ->
+            kinds.forEachIndexed { index, kind ->
                 val active = selected == index
                 Surface(
                     onClick = { onSelect(index) },

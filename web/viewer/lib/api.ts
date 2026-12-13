@@ -101,6 +101,16 @@ export interface Update {
   releaseUrl?: string;
   apkUrl?: string;
 }
+export interface FeatureSettings {
+  lights: boolean;
+  tv: boolean;
+  camera: boolean;
+  location: boolean;
+  notifications: boolean;
+  alerts: boolean;
+  personal: { location: boolean; notifications: boolean; alerts: boolean };
+  effective: { lights: boolean; tv: boolean; camera: boolean; location: boolean; notifications: boolean; alerts: boolean };
+}
 export const labels: Record<string, string> = {
   motion: "Movimento",
   person: "Pessoa",

@@ -56,6 +56,35 @@ import com.composables.icons.lucide.Video
 
 private data class Destination(val route: String, val label: Int, val icon: ImageVector)
 
+/**
+ * O que cada perfil pode abrir. Para o administrador tudo fica ligado; para o
+ * membro vale o `effective` do backend, que já combina chave mestre e
+ * preferência pessoal.
+ */
+private data class ModuleAccess(
+    val lights: Boolean,
+    val tv: Boolean,
+    val cameras: Boolean,
+    val location: Boolean,
+    val notifications: Boolean,
+    val alerts: Boolean,
+) {
+    val devices: Boolean get() = lights || tv || cameras
+}
+
+private fun moduleAccess(admin: Boolean, settings: com.ferforastieri.valky.core.model.FeatureSettings?): ModuleAccess {
+    if (admin) return ModuleAccess(lights = true, tv = true, cameras = true, location = true, notifications = true, alerts = true)
+    val effective = settings?.effective ?: return ModuleAccess(lights = true, tv = true, cameras = true, location = true, notifications = true, alerts = true)
+    return ModuleAccess(
+        lights = effective.lights,
+        tv = effective.tv,
+        cameras = effective.camera,
+        location = effective.location,
+        notifications = effective.notifications,
+        alerts = effective.alerts,
+    )
+}
+
 // A marca no meio leva aos dispositivos, a tela de uso mais frequente; a visão
 // geral voltou a ter item próprio, no lugar que era da localização.
 private const val BRAND_ROUTE = "devices"
@@ -100,6 +129,8 @@ fun ValkyApp(main: MainViewModel) {
 private fun ConnectedValkyApp(main: MainViewModel) {
     val nav = rememberNavController()
     val admin by main.admin.collectAsStateWithLifecycle()
+    val featureSettings by main.features.collectAsStateWithLifecycle()
+    val access = moduleAccess(admin, featureSettings)
     val eventsViewModel: com.ferforastieri.valky.feature.events.EventsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
     val events by eventsViewModel.events.collectAsStateWithLifecycle()
     val unreadNotifications = events.count { it.acknowledgedAt == null }
@@ -128,7 +159,23 @@ private fun ConnectedValkyApp(main: MainViewModel) {
     }
     val entry by nav.currentBackStackEntryAsState()
     val currentRoute = entry?.destination?.route
-    val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }
+    val visibleDestinations = destinations.filter { it.route != "people" || access.location }
+    val selectedIndex = visibleDestinations.indexOfFirst { it.route == currentRoute }
+    // Se a chave desligou um módulo enquanto ele estava aberto, volta para a
+    // visão geral. O administrador nunca entra nessa lista.
+    LaunchedEffect(currentRoute, access) {
+        val route = currentRoute ?: return@LaunchedEffect
+        val forbidden = when (route) {
+            "lights", "light/{id}" -> !access.lights
+            BRAND_ROUTE, "cameras" -> !access.devices
+            "camera/{id}" -> !access.cameras
+            "remote/{id}" -> !access.tv
+            "people", "person/{id}" -> !access.location
+            "events", "event/{id}" -> !access.notifications
+            else -> false
+        }
+        if (forbidden) nav.openTopLevel("overview")
+    }
     // A marca no meio é a entrada dos dispositivos: a tela não tem item na lista,
     // então precisa ser citada para continuar com barra e cabeçalho iguais às
     // outras (sem isto ela ficava sem a barra de navegação).
@@ -139,22 +186,28 @@ private fun ConnectedValkyApp(main: MainViewModel) {
     val pendingCamera by main.pendingCamera.collectAsStateWithLifecycle()
     val pendingSection by main.pendingSection.collectAsStateWithLifecycle()
     val refreshing by main.refreshing.collectAsStateWithLifecycle()
-    LaunchedEffect(pendingEvent) {
+    LaunchedEffect(pendingEvent, access.notifications) {
         pendingEvent?.let {
-            nav.navigate("event/$it") { launchSingleTop = true }
+            if (access.notifications) nav.navigate("event/$it") { launchSingleTop = true }
             main.eventOpened()
         }
     }
-    LaunchedEffect(pendingCamera) {
+    LaunchedEffect(pendingCamera, access.cameras) {
         pendingCamera?.let {
-            nav.navigate("camera/$it") { launchSingleTop = true }
+            if (access.cameras) nav.navigate("camera/$it") { launchSingleTop = true }
             main.cameraOpened()
         }
     }
     // A home screen widget can send the user straight to lights or to a remote.
-    LaunchedEffect(pendingSection) {
+    LaunchedEffect(pendingSection, access) {
         pendingSection?.let { section ->
-            when {
+            val allowed = when {
+                section == "lights" || section.startsWith("light:") -> access.lights
+                section.startsWith("remote:") -> access.tv
+                section == "devices" -> access.devices
+                else -> true
+            }
+            if (allowed) when {
                 section == "lights" -> nav.navigate("lights") { launchSingleTop = true }
                 // O widget de lâmpadas abre a lâmpada tocada, não a lista.
                 section.startsWith("light:") -> nav.navigate("light/${section.substringAfter("light:")}") { launchSingleTop = true }
@@ -188,9 +241,10 @@ private fun ConnectedValkyApp(main: MainViewModel) {
                 ValkyTopBar(
                     title = title,
                     notificationsSelected = currentRoute == "events",
+                    notificationsEnabled = access.notifications,
                     unreadNotifications = unreadNotifications,
                     onNotifications = {
-                        if (currentRoute != "events") nav.navigate("events") { launchSingleTop = true }
+                        if (access.notifications && currentRoute != "events") nav.navigate("events") { launchSingleTop = true }
                     },
                 )
             }
@@ -200,13 +254,13 @@ private fun ConnectedValkyApp(main: MainViewModel) {
                 Modifier.fillMaxWidth().padding(bottom = 18.dp),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
-                val labels = destinations.map { it.icon to stringResource(it.label) }
+                val labels = visibleDestinations.map { it.icon to stringResource(it.label) }
                 FloatingDock(
                     items = labels,
                     selectedIndex = selectedIndex,
-                    onSelect = { index -> nav.openTopLevel(destinations[index].route) },
+                    onSelect = { index -> nav.openTopLevel(visibleDestinations[index].route) },
                     brandSelected = currentRoute == BRAND_ROUTE,
-                    onBrand = { nav.openTopLevel(BRAND_ROUTE) },
+                    onBrand = { nav.openTopLevel(if (access.devices) BRAND_ROUTE else "overview") },
                 )
             }
         },
@@ -223,58 +277,65 @@ private fun ConnectedValkyApp(main: MainViewModel) {
         ) {
             composable("overview") {
                 OverviewScreen(
-                    onCamera = { nav.navigate("camera/$it") },
-                    onEvent = { nav.navigate("event/$it") },
-                    onCameras = { nav.openTopLevel("devices") },
-                    onPeople = { nav.openTopLevel("people") },
-                    onEvents = { nav.navigate("events") { launchSingleTop = true } },
-                    onRemote = { nav.navigate("remote/$it") },
-                    onLight = { nav.navigate("light/$it") },
+                    onCamera = { if (access.cameras) nav.navigate("camera/$it") },
+                    onEvent = { if (access.notifications) nav.navigate("event/$it") },
+                    onCameras = { if (access.devices) nav.openTopLevel("devices") },
+                    onPeople = { if (access.location) nav.openTopLevel("people") },
+                    onEvents = { if (access.notifications) nav.navigate("events") { launchSingleTop = true } },
+                    onRemote = { if (access.tv) nav.navigate("remote/$it") },
+                    onLight = { if (access.lights) nav.navigate("light/$it") },
                     onFavorite = { favorite ->
-                        when (favorite.type) {
-                            "camera" -> nav.navigate("camera/${favorite.id}")
-                            "remote" -> nav.navigate("remote/${favorite.id}")
-                            else -> nav.navigate("lights") { launchSingleTop = true }
+                        when {
+                            favorite.type == "camera" && access.cameras -> nav.navigate("camera/${favorite.id}")
+                            favorite.type == "remote" && access.tv -> nav.navigate("remote/${favorite.id}")
+                            favorite.type == "light" && access.lights -> nav.navigate("light/${favorite.id}")
                         }
                     },
+                    camerasEnabled = access.cameras,
+                    lightsEnabled = access.lights,
+                    remotesEnabled = access.tv,
+                    notificationsEnabled = access.notifications,
                 )
             }
-            composable("lights") { LightsScreen(admin = admin, onLight = { nav.navigate("light/$it") }) }
+            composable("lights") { LightsScreen(admin = admin, onLight = { if (access.lights) nav.navigate("light/$it") }) }
             composable("light/{id}") {
                 LightDetailScreen(
                     lightId = it.arguments?.getString("id").orEmpty(),
                     onBack = { nav.popBackStack() },
-                    onNotifications = { nav.navigate("events") { launchSingleTop = true } },
-                    unreadNotifications = unreadNotifications,
+                    onNotifications = { if (access.notifications) nav.navigate("events") { launchSingleTop = true } },
+                    unreadNotifications = if (access.notifications) unreadNotifications else 0,
+                    notificationsEnabled = access.notifications,
                 )
             }
-            composable("devices") { DevicesScreen(admin = admin, onCamera = { nav.navigate("camera/$it") }, onRemote = { nav.navigate("remote/$it") }, onLight = { nav.navigate("light/$it") }) }
-            composable("cameras") { DevicesScreen(admin = admin, onCamera = { nav.navigate("camera/$it") }, onRemote = { nav.navigate("remote/$it") }, onLight = { nav.navigate("light/$it") }, initialPage = 0) }
+            composable("devices") { DevicesScreen(admin = admin, onCamera = { if (access.cameras) nav.navigate("camera/$it") }, onRemote = { if (access.tv) nav.navigate("remote/$it") }, onLight = { if (access.lights) nav.navigate("light/$it") }, camerasEnabled = access.cameras, lightsEnabled = access.lights, remotesEnabled = access.tv) }
+            composable("cameras") { DevicesScreen(admin = admin, onCamera = { if (access.cameras) nav.navigate("camera/$it") }, onRemote = { if (access.tv) nav.navigate("remote/$it") }, onLight = { if (access.lights) nav.navigate("light/$it") }, initialPage = 0, camerasEnabled = access.cameras, lightsEnabled = access.lights, remotesEnabled = access.tv) }
             composable("camera/{id}") {
                 CameraLiveScreen(
                     cameraId = it.arguments?.getString("id").orEmpty(),
-                    onEvent = { id -> nav.navigate("event/$id") },
+                    onEvent = { id -> if (access.notifications) nav.navigate("event/$id") },
                     onBack = { nav.popBackStack() },
-                    onNotifications = { nav.navigate("events") { launchSingleTop = true } },
-                    unreadNotifications = unreadNotifications,
+                    onNotifications = { if (access.notifications) nav.navigate("events") { launchSingleTop = true } },
+                    unreadNotifications = if (access.notifications) unreadNotifications else 0,
+                    notificationsEnabled = access.notifications,
                 )
             }
             composable("remote/{id}") {
                 RemoteControlScreen(
                     onBack = { nav.popBackStack() },
-                    onNotifications = { nav.navigate("events") { launchSingleTop = true } },
-                    unreadNotifications = unreadNotifications,
+                    onNotifications = { if (access.notifications) nav.navigate("events") { launchSingleTop = true } },
+                    unreadNotifications = if (access.notifications) unreadNotifications else 0,
+                    notificationsEnabled = access.notifications,
                 )
             }
             composable("events") {
                 EventsScreen(
-                    onEvent = { nav.navigate("event/$it") },
-                    onCamera = { nav.navigate("camera/$it") },
+                    onEvent = { if (access.notifications) nav.navigate("event/$it") },
+                    onCamera = { if (access.cameras) nav.navigate("camera/$it") },
                     vm = eventsViewModel,
                 )
             }
             composable("event/{id}") { EventDetailScreen() }
-            composable("people") { PeopleScreen(onPerson = { nav.navigate("person/$it") }) }
+            composable("people") { PeopleScreen(onPerson = { nav.navigate("person/$it") }, alertsEnabled = access.alerts) }
             composable("person/{id}") { PersonDetailScreen(onBack = { nav.popBackStack() }) }
             composable("profile") { ProfileScreen(admin = admin) }
             composable("settings") { SettingsScreen(main) }

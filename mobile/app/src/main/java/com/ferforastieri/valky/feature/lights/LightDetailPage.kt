@@ -53,6 +53,7 @@ fun LightDetailScreen(
     onBack: () -> Unit,
     onNotifications: () -> Unit = {},
     unreadNotifications: Int = 0,
+    notificationsEnabled: Boolean = true,
     vm: LightDetailViewModel = hiltViewModel(),
 ) {
     val lights by vm.lights.collectAsStateWithLifecycle()
@@ -69,7 +70,7 @@ fun LightDetailScreen(
         }
         return
     }
-    LightDetailContent(light, busy, onBack, onNotifications, unreadNotifications) { vm.control(light.id, it) }
+    LightDetailContent(light, busy, onBack, onNotifications, unreadNotifications, notificationsEnabled) { vm.control(light.id, it) }
 }
 
 @Composable
@@ -79,6 +80,7 @@ internal fun LightDetailContent(
     onDismiss: () -> Unit,
     onNotifications: () -> Unit = {},
     unreadNotifications: Int = 0,
+    notificationsEnabled: Boolean = true,
     onChange: (LightStatePatch) -> Unit,
 ) {
     // O brilho do branco (ponto 22) e o brilho da cor (o valor dentro da cor)
@@ -111,6 +113,7 @@ internal fun LightDetailContent(
             title = light.name,
             onNotifications = onNotifications,
             unreadNotifications = unreadNotifications,
+            notificationsEnabled = notificationsEnabled,
         )
         // Energia num cartão igual aos outros do app.
         Surface(

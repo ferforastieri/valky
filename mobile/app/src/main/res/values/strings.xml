@@ -390,4 +390,22 @@
     <string name="widget_lights_description">Ligue e desligue suas lâmpadas favoritas.</string>
     <string name="widget_camera_description">A última imagem de uma câmera, atualizada de tempo em tempo.</string>
     <string name="widget_remote_description">Energia, volume e navegação da TV.</string>
+    <string name="feature_controls">Controles</string>
+    <string name="feature_controls_summary">Escolha o que cada perfil vê no app</string>
+    <string name="feature_system_section">Sistema</string>
+    <string name="feature_admin_section">Disponibilidade para membros</string>
+    <string name="feature_personal_section">Minhas preferências</string>
+    <string name="feature_admin_hint">Ao desligar, o módulo some para os membros; você mantém acesso total.</string>
+    <string name="feature_personal_hint">Só vale para este perfil.</string>
+    <string name="feature_lights">Luzes</string>
+    <string name="feature_tv">TV</string>
+    <string name="feature_camera">Câmera</string>
+    <string name="feature_location">Localização</string>
+    <string name="feature_notifications">Notificações</string>
+    <string name="feature_alerts">Alertas</string>
+    <string name="feature_load_error">Não foi possível carregar os controles.</string>
+    <string name="feature_retry">Tentar de novo</string>
+    <string name="feature_loading">Carregando controles…</string>
+    <string name="feature_saving">Salvando…</string>
+    <string name="feature_no_modules">Nenhum módulo disponível para este perfil.</string>
 </resources>

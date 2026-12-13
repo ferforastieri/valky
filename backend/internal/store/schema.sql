@@ -135,6 +135,16 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TEXT NOT NULL
 );
 
+-- Preferências pessoais de disponibilidade por usuário. As chaves mestre do
+-- sistema ficam em settings; aqui ficam as escolhas de cada membro.
+CREATE TABLE IF NOT EXISTS feature_preferences (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  location INTEGER NOT NULL DEFAULT 1,
+  notifications INTEGER NOT NULL DEFAULT 1,
+  alerts INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS places (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,

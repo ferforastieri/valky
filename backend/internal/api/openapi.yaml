@@ -585,6 +585,37 @@ paths:
         '200': {description: Firebase service account stored, content: {application/json: {schema: {$ref: '#/components/schemas/PushConfigurationResponse'}}}}
         '400': {description: Invalid service account, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
         '403': {description: Administrator access required, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
+  /settings/features:
+    get:
+      summary: Read feature flags available to the authenticated account
+      description: Retorna as seis chaves mestre, as preferências pessoais do membro e o estado efetivo para esconder módulos. O administrador sempre recebe `effective` com tudo ligado.
+      responses:
+        '200': {description: Feature flags, personal preferences and effective availability, content: {application/json: {schema: {$ref: '#/components/schemas/FeatureSettingsResponse'}}}}
+        '401': {description: Authentication required}
+    put:
+      summary: Change the six master feature flags as the administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FeatureFlags'}
+      responses:
+        '200': {description: Feature flags saved, content: {application/json: {schema: {$ref: '#/components/schemas/FeatureSettingsResponse'}}}}
+        '400': {description: Missing feature flag, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
+        '403': {description: Administrator access required, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
+  /settings/features/personal:
+    put:
+      summary: Change the personal location, notifications and alerts preferences
+      description: Cada conta altera apenas as próprias preferências; as chaves mestre continuam exclusivas do administrador.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PersonalFeatures'}
+      responses:
+        '200': {description: Personal preferences saved, content: {application/json: {schema: {$ref: '#/components/schemas/FeatureSettingsResponse'}}}}
+        '400': {description: Missing preference, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
+        '403': {description: Family profile required, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
   /detections:
     post:
       summary: Submit a normalized detection from a trusted local integration
@@ -1099,6 +1130,42 @@ components:
         success: {type: boolean, const: true}
         message: {type: string}
         data: {$ref: '#/components/schemas/RetentionSettings'}
+    FeatureFlags:
+      type: object
+      required: [lights, tv, camera, location, notifications, alerts]
+      properties:
+        lights: {type: boolean, description: Módulo de luzes; o administrador sempre mantém acesso.}
+        tv: {type: boolean, description: Controles remotos de TV; o administrador sempre mantém acesso.}
+        camera: {type: boolean, description: Módulo de câmeras; o administrador sempre mantém acesso.}
+        location: {type: boolean, description: Disponibilidade mestre de localização para membros.}
+        notifications: {type: boolean, description: Disponibilidade mestre de notificações para membros.}
+        alerts: {type: boolean, description: Disponibilidade mestre de alertas para membros.}
+    PersonalFeatures:
+      type: object
+      required: [location, notifications, alerts]
+      properties:
+        location: {type: boolean}
+        notifications: {type: boolean}
+        alerts: {type: boolean}
+    FeatureSettings:
+      type: object
+      required: [lights, tv, camera, location, notifications, alerts, personal, effective]
+      properties:
+        lights: {type: boolean}
+        tv: {type: boolean}
+        camera: {type: boolean}
+        location: {type: boolean}
+        notifications: {type: boolean}
+        alerts: {type: boolean}
+        personal: {$ref: '#/components/schemas/PersonalFeatures'}
+        effective: {$ref: '#/components/schemas/FeatureFlags'}
+    FeatureSettingsResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success: {type: boolean, const: true}
+        message: {type: string}
+        data: {$ref: '#/components/schemas/FeatureSettings'}
     PairingSession:
       type: object
       properties:

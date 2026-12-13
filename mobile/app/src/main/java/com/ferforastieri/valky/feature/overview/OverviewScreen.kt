@@ -170,6 +170,10 @@ fun OverviewScreen(
     onRemote: (String) -> Unit,
     onLight: (String) -> Unit,
     onFavorite: (FavoriteItem) -> Unit,
+    camerasEnabled: Boolean = true,
+    lightsEnabled: Boolean = true,
+    remotesEnabled: Boolean = true,
+    notificationsEnabled: Boolean = true,
     viewModel: OverviewViewModel = hiltViewModel(),
 ) {
     LifecycleResumeEffect(Unit) { viewModel.refresh(); onPauseOrDispose {} }
@@ -196,6 +200,10 @@ fun OverviewScreen(
         onFavorite = onFavorite,
         onToggleLight = { favorite -> viewModel.toggleLight(favorite.id, !favorite.power) },
         activityChart = { OverviewActivityChart(onEvent = onEvent) },
+        camerasEnabled = camerasEnabled,
+        lightsEnabled = lightsEnabled,
+        remotesEnabled = remotesEnabled,
+        notificationsEnabled = notificationsEnabled,
     )
     failedCamera?.let { CameraFailureSheet(it, onDismiss = { failedCameraId = null }) }
 }
@@ -217,13 +225,25 @@ fun OverviewContent(
     onFavorite: (FavoriteItem) -> Unit = {},
     onToggleLight: (FavoriteItem) -> Unit = {},
     activityChart: @Composable () -> Unit = {},
+    camerasEnabled: Boolean = true,
+    lightsEnabled: Boolean = true,
+    remotesEnabled: Boolean = true,
+    notificationsEnabled: Boolean = true,
 ) {
+    val visibleFavorites = favorites.filter {
+        when (it.type) {
+            "camera" -> camerasEnabled
+            "light" -> lightsEnabled
+            "remote" -> remotesEnabled
+            else -> true
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (favorites.isEmpty()) {
+        if (visibleFavorites.isEmpty()) {
             item {
                 Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
                     Text(stringResource(R.string.overview_no_favorites), Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -235,7 +255,7 @@ fun OverviewContent(
             // (ex.: 4 vira 2+2; 5 vira 3+2), nunca uma linha com um só controle.
             item(key = "favorites-grid") {
                 FavoriteGrid(
-                    items = orderedFavorites(favorites),
+                    items = orderedFavorites(visibleFavorites),
                     onOpen = { favorite ->
                         when (favorite.type) {
                             "camera" -> onCamera(favorite.id)
@@ -249,16 +269,18 @@ fun OverviewContent(
                 )
             }
         }
-        item(key = "activity-label") { SectionLabel(stringResource(R.string.recent_activity)) }
-        item { activityChart() }
-        if (events.isEmpty()) {
-            item {
-                Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
-                    Text(stringResource(R.string.no_events_body), Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (notificationsEnabled) {
+            item(key = "activity-label") { SectionLabel(stringResource(R.string.recent_activity)) }
+            item { activityChart() }
+            if (events.isEmpty()) {
+                item {
+                    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
+                        Text(stringResource(R.string.no_events_body), Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
+            } else {
+                items(events.take(3), key = { "event-${it.id}" }) { event -> RecentEventCard(event, onEvent) }
             }
-        } else {
-            items(events.take(3), key = { "event-${it.id}" }) { event -> RecentEventCard(event, onEvent) }
         }
     }
 }

@@ -390,4 +390,22 @@
     <string name="widget_lights_description">Turn your favorite bulbs on and off.</string>
     <string name="widget_camera_description">The latest picture from a camera, refreshed from time to time.</string>
     <string name="widget_remote_description">Power, volume and navigation for the TV.</string>
+    <string name="feature_controls">Controls</string>
+    <string name="feature_controls_summary">Choose what each profile sees in the app</string>
+    <string name="feature_system_section">System</string>
+    <string name="feature_admin_section">Availability for members</string>
+    <string name="feature_personal_section">My preferences</string>
+    <string name="feature_admin_hint">Turning it off hides the module from members; you keep full access.</string>
+    <string name="feature_personal_hint">Applies to this profile only.</string>
+    <string name="feature_lights">Lights</string>
+    <string name="feature_tv">TV</string>
+    <string name="feature_camera">Camera</string>
+    <string name="feature_location">Location</string>
+    <string name="feature_notifications">Notifications</string>
+    <string name="feature_alerts">Alerts</string>
+    <string name="feature_load_error">Could not load the controls.</string>
+    <string name="feature_retry">Try again</string>
+    <string name="feature_loading">Loading controls…</string>
+    <string name="feature_saving">Saving…</string>
+    <string name="feature_no_modules">No module is available for this profile.</string>
 </resources>

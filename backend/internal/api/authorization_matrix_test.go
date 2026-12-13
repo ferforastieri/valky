@@ -81,7 +81,7 @@ func TestEveryProtectedRouteRejectsAnonymous(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, route := range []string{"GET /rules", "POST /rules", "PUT /rules/other", "DELETE /rules/other", "GET /admin/users", "PUT /admin/users/other", "DELETE /admin/users/other", "POST /pairing-sessions", "POST /cameras", "PUT /cameras/other", "DELETE /cameras/other", "POST /cameras/other/discovery", "POST /lights", "POST /lights/discovery", "POST /lights/import/tuya", "GET /lights/import/tuya/other", "POST /lights/import/tuya/other/apply", "DELETE /lights/import/tuya/other", "PUT /lights/other", "DELETE /lights/other", "POST /system/update", "POST /remotes", "PUT /remotes/other", "DELETE /remotes/other", "POST /remotes/other/pair", "PUT /settings/push", "PUT /settings/retention", "PUT /settings/location-alerts"} {
+	for _, route := range []string{"GET /rules", "POST /rules", "PUT /rules/other", "DELETE /rules/other", "GET /admin/users", "PUT /admin/users/other", "DELETE /admin/users/other", "POST /pairing-sessions", "POST /cameras", "PUT /cameras/other", "DELETE /cameras/other", "POST /cameras/other/discovery", "POST /lights", "POST /lights/discovery", "POST /lights/import/tuya", "GET /lights/import/tuya/other", "POST /lights/import/tuya/other/apply", "DELETE /lights/import/tuya/other", "PUT /lights/other", "DELETE /lights/other", "POST /system/update", "POST /remotes", "PUT /remotes/other", "DELETE /remotes/other", "POST /remotes/other/pair", "PUT /settings/push", "PUT /settings/retention", "PUT /settings/location-alerts", "PUT /settings/features"} {
 		parts := strings.SplitN(route, " ", 2)
 		req := httptest.NewRequest(parts[0], "/api/v1"+parts[1], strings.NewReader(`{"isAdmin":true}`))
 		req.Header.Set("Authorization", "Bearer "+member.Token)

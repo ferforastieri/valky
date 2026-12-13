@@ -20,6 +20,7 @@ import com.composables.icons.lucide.MapPin
 import com.composables.icons.lucide.MonitorSmartphone
 import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.UserRound
+import com.ferforastieri.valky.ScreenshotTest
 import com.ferforastieri.valky.core.design.ValkyTheme
 import com.ferforastieri.valky.core.design.ValkyTopBar
 import com.ferforastieri.valky.core.model.Camera
@@ -50,6 +51,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@org.junit.experimental.categories.Category(ScreenshotTest::class)
 @Config(sdk = [34], qualifiers = "pt-rBR-w411dp-h891dp-xxhdpi", application = android.app.Application::class)
 class LandingScreenshotsTest {
     init { java.util.Locale.setDefault(java.util.Locale("pt", "BR")) }
