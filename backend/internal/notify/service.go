@@ -151,7 +151,12 @@ func (s *Service) Enqueue(ctx context.Context, e event.Event) error {
 		query += ` AND COALESCE(user_id,'')<>?`
 		args = append(args, e.SubjectID)
 	}
-	rows, err := s.store.DB.QueryContext(ctx, query, args...)
+	tx, err := s.store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
@@ -174,12 +179,12 @@ func (s *Service) Enqueue(ctx context.Context, e event.Event) error {
 	}
 	s.logger().Info("push enqueue", "event", e.ID, "type", e.Type, "source", e.Source, "devices", len(devices))
 	for _, device := range devices {
-		_, err = s.store.DB.ExecContext(ctx, `INSERT INTO push_deliveries(id,event_id,device_id,next_attempt_at,created_at)VALUES(?,?,?,?,?)`, uuid.NewString(), e.ID, device, now, now)
+		_, err = tx.ExecContext(ctx, `INSERT INTO push_deliveries(id,event_id,device_id,next_attempt_at,created_at)VALUES(?,?,?,?,?)`, uuid.NewString(), e.ID, device, now, now)
 		if err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 func (s *Service) logger() *slog.Logger {
@@ -277,6 +282,11 @@ func (s *Service) deliver(ctx context.Context, id string, attempts int, endpoint
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+accessToken)
+	// O lote pode ter sido cancelado enquanto aguardava o token FCM.
+	var pending bool
+	if err := s.store.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM push_deliveries WHERE id=? AND delivered_at IS NULL)`, id).Scan(&pending); err != nil || !pending {
+		return
+	}
 	resp, err := s.http.Do(req)
 	if err != nil {
 		s.fail(ctx, id, attempts, err)

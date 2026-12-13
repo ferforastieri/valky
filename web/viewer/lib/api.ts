@@ -161,6 +161,7 @@ export interface ManagedUser {
   credentialsConfigured: boolean;
   viewRules: boolean;
   editRules: boolean;
+  notificationRevision: number;
   notifyCamera: boolean;
   notifyLocation: boolean;
   lights: boolean;

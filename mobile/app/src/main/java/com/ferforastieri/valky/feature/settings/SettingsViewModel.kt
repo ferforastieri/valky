@@ -136,9 +136,7 @@ class SettingsViewModel @Inject constructor(
                             alerts = if (key == "alerts") enabled else current.personal.alerts,
                         ),
                     )
-                    if (key == "notifications" && !enabled) {
-                        repository.me.value?.let { repository.updateMe(it.copy(notifyCamera = false, notifyLocation = false)) }
-                    }
+                    if (key == "notifications") repository.refreshMe()
                 }.onFailure { _controls.value = _controls.value.copy(error = it.message) }
             } finally {
                 _controls.value = _controls.value.copy(saving = false)
@@ -153,7 +151,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 runCatching {
-                    val current = repository.me.value ?: api.me()
+                    val current = repository.refreshMe()
                     val updated = when (key) {
                         "camera" -> current.copy(notifyCamera = enabled)
                         else -> current.copy(notifyLocation = enabled)

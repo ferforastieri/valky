@@ -76,13 +76,26 @@ func (s *Service) SetPersonal(ctx context.Context, userID string, value Personal
 	if userID == "" {
 		return Personal{}, fmt.Errorf("user is required")
 	}
-	_, err := s.store.DB.ExecContext(ctx, `
+	tx, err := s.store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Personal{}, err
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `
 		INSERT INTO feature_preferences(user_id,location,notifications,alerts,updated_at) VALUES(?,?,?,?,?)
 		ON CONFLICT(user_id) DO UPDATE SET location=excluded.location, notifications=excluded.notifications, alerts=excluded.alerts, updated_at=excluded.updated_at`,
 		userID, value.Location, value.Notifications, value.Alerts, time.Now().UTC().Format(time.RFC3339Nano),
 	)
 	if err != nil {
 		return Personal{}, fmt.Errorf("save personal feature preferences: %w", err)
+	}
+	if !value.Notifications {
+		if err = store.ResetNotifications(ctx, tx, userID); err != nil {
+			return Personal{}, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return Personal{}, err
 	}
 	return value, nil
 }

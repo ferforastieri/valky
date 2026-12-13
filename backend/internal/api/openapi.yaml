@@ -33,6 +33,7 @@ paths:
                 admin: {type: boolean}
                 actorPassword: {type: string, description: Senha de quem está operando o painel; obrigatória quando uma sessão de consulta promove alguém a administrador.}
                 devices: {type: integer, readOnly: true}
+                notificationRevision: {type: integer, format: int64, description: Versão do perfil para evitar restaurar alertas antigos.}
                 notifyCamera: {type: boolean, description: Sub-opção de Notificações; recebe alertas de câmera.}
                 notifyLocation: {type: boolean, description: Sub-opção de Notificações; recebe chegada/saída de áreas e bateria fraca.}
                 lights: {type: boolean, description: Mostra o módulo de luzes para esta pessoa. O administrador sempre vê.}
@@ -1199,6 +1200,7 @@ components:
         credentialsConfigured: {type: boolean, readOnly: true}
         password: {type: string, format: password, writeOnly: true, description: Optional administrator credential reset; revokes all user sessions}
         devices: {type: integer, readOnly: true}
+        notificationRevision: {type: integer, format: int64, description: Versão do perfil para evitar restaurar alertas antigos.}
         notifyCamera: {type: boolean}
         notifyLocation: {type: boolean}
         lights: {type: boolean}

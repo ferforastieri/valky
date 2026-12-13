@@ -86,3 +86,18 @@ func TestAdminAlwaysGetsEverythingEffective(t *testing.T) {
 		t.Fatalf("administrator lost access with profile flags off: %+v", admin.Effective)
 	}
 }
+
+func TestNotificationResetRollsBackOnFailure(t *testing.T) {
+	service, db := openService(t)
+	createUser(t, db, "ana")
+	if _, err := db.DB.Exec(`CREATE TRIGGER reject_reset BEFORE UPDATE OF notify_camera ON users BEGIN SELECT RAISE(ABORT,'reset failed'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.SetPersonal(context.Background(), "ana", Personal{}); err == nil {
+		t.Fatal("expected reset to fail")
+	}
+	got, err := service.Get(context.Background(), "ana", false)
+	if err != nil || got.Flags != DefaultFlags() {
+		t.Fatalf("partial update after rollback: %+v %v", got, err)
+	}
+}

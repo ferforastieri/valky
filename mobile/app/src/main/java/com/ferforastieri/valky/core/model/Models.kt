@@ -87,7 +87,7 @@ import kotlinx.serialization.json.JsonElement
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable data class RetentionSettings(@kotlinx.serialization.EncodeDefault val maxAgeDays:Int=7,@kotlinx.serialization.EncodeDefault val maxStorageGB:Long=5)
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-@Serializable data class TrackedPerson(val id:String="",val name:String,val color:String="#5B5BD6",val avatarData:String="",val deviceId:String="",val enabled:Boolean=true,val lastLatitude:Double?=null,val lastLongitude:Double?=null,val lastAccuracy:Double?=null,val lastLocatedAt:String?=null,val battery:Int=-1,val batteryAt:String?=null,@kotlinx.serialization.EncodeDefault val notifyCamera:Boolean=true,@kotlinx.serialization.EncodeDefault val notifyLocation:Boolean=true,val createdAt:String="",val updatedAt:String="")
+@Serializable data class TrackedPerson(val id:String="",val name:String,val color:String="#5B5BD6",val avatarData:String="",val deviceId:String="",val enabled:Boolean=true,val lastLatitude:Double?=null,val lastLongitude:Double?=null,val lastAccuracy:Double?=null,val lastLocatedAt:String?=null,val battery:Int=-1,val batteryAt:String?=null,@kotlinx.serialization.EncodeDefault val notificationRevision:Long=0, @kotlinx.serialization.EncodeDefault val notifyCamera:Boolean=true,@kotlinx.serialization.EncodeDefault val notifyLocation:Boolean=true,val createdAt:String="",val updatedAt:String="")
 @Serializable data class TrackedPlace(val id:String="",val name:String,val latitude:Double,val longitude:Double,val radiusMeters:Double=100.0,val enabled:Boolean=true,val createdAt:String="",val updatedAt:String="")
 @Serializable data class PlaceUpsertRequest(val name:String,val latitude:Double,val longitude:Double,val radiusMeters:Double,val enabled:Boolean)
 @Serializable data class PersonLocation(val id:String="",val personId:String="",val latitude:Double,val longitude:Double,val accuracy:Double=0.0,val address:String="",val occurredAt:String="",val lastSeenAt:String="")
@@ -110,7 +110,7 @@ import kotlinx.serialization.json.JsonElement
     val credentialsConfigured:Boolean=false,
     val viewRules:Boolean=false,
     val editRules:Boolean=false,
-    @kotlinx.serialization.EncodeDefault val notifyCamera:Boolean=true,
+    @kotlinx.serialization.EncodeDefault val notificationRevision:Long=0, @kotlinx.serialization.EncodeDefault val notifyCamera:Boolean=true,
     @kotlinx.serialization.EncodeDefault val notifyLocation:Boolean=true,
     @kotlinx.serialization.EncodeDefault val lights:Boolean=true,
     @kotlinx.serialization.EncodeDefault val tv:Boolean=true,

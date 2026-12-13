@@ -1182,6 +1182,7 @@ function editUser(user: ManagedUser) {
         username: String(data.get('username')).trim(),
         password: String(data.get('password')),
         actorPassword: String(data.get('actorPassword') ?? ''),
+        notificationRevision: user.notificationRevision,
         notifyCamera: data.has('notifyCamera'),
         notifyLocation: data.has('notifyLocation'),
         lights: user.admin || data.has('lights'),

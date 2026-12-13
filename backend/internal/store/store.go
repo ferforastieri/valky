@@ -89,6 +89,11 @@ func Open(path string) (*Store, error) {
 		{"users", "battery_notified_at", `ALTER TABLE users ADD COLUMN battery_notified_at TEXT NOT NULL DEFAULT ''`, ""},
 		{"users", "notify_camera", `ALTER TABLE users ADD COLUMN notify_camera INTEGER NOT NULL DEFAULT 1`, ""},
 		{"users", "notify_location", `ALTER TABLE users ADD COLUMN notify_location INTEGER NOT NULL DEFAULT 1`, ""},
+		{"users", "notification_revision", `ALTER TABLE users ADD COLUMN notification_revision INTEGER NOT NULL DEFAULT 0`,
+			`UPDATE users SET notify_camera=0, notify_location=0, notification_revision=1
+			 WHERE id IN (SELECT user_id FROM feature_preferences WHERE notifications=0);
+			 DELETE FROM push_deliveries WHERE delivered_at IS NULL AND device_id IN
+			 (SELECT d.id FROM devices d JOIN feature_preferences f ON f.user_id=d.user_id WHERE f.notifications=0)`},
 		// As chaves deixaram de ser globais: cada pessoa tem as seis.
 		{"feature_preferences", "lights", `ALTER TABLE feature_preferences ADD COLUMN lights INTEGER NOT NULL DEFAULT 1`, ""},
 		{"feature_preferences", "tv", `ALTER TABLE feature_preferences ADD COLUMN tv INTEGER NOT NULL DEFAULT 1`, ""},

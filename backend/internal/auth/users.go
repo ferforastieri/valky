@@ -7,10 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ferforastieri/valky/backend/internal/store"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type ManagedUser struct {
+	NotificationRevision  int64  `json:"notificationRevision"`
 	Username              string `json:"username"`
 	Password              string `json:"password,omitempty"`
 	CredentialsConfigured bool   `json:"credentialsConfigured"`
@@ -63,7 +65,7 @@ func (m *Manager) UserIsAdmin(ctx context.Context, userID string) (bool, error) 
 }
 
 func (m *Manager) Users(ctx context.Context) ([]ManagedUser, error) {
-	rows, err := m.store.DB.QueryContext(ctx, `SELECT u.id,u.name,u.enabled,u.is_admin,COUNT(d.id),COALESCE(u.username,''),u.password_hash<>'',u.view_rules,u.edit_rules,u.notify_camera,u.notify_location,u.avatar_data,COALESCE(f.lights,1),COALESCE(f.tv,1),COALESCE(f.camera,1),COALESCE(f.location,1),COALESCE(f.notifications,1),COALESCE(f.alerts,1) FROM users u LEFT JOIN devices d ON d.user_id=u.id LEFT JOIN feature_preferences f ON f.user_id=u.id GROUP BY u.id ORDER BY u.name COLLATE NOCASE`)
+	rows, err := m.store.DB.QueryContext(ctx, `SELECT u.id,u.name,u.enabled,u.is_admin,COUNT(d.id),COALESCE(u.username,''),u.password_hash<>'',u.view_rules,u.edit_rules,u.notification_revision,u.notify_camera,u.notify_location,u.avatar_data,COALESCE(f.lights,1),COALESCE(f.tv,1),COALESCE(f.camera,1),COALESCE(f.location,1),COALESCE(f.notifications,1),COALESCE(f.alerts,1) FROM users u LEFT JOIN devices d ON d.user_id=u.id LEFT JOIN feature_preferences f ON f.user_id=u.id GROUP BY u.id ORDER BY u.name COLLATE NOCASE`)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +73,7 @@ func (m *Manager) Users(ctx context.Context) ([]ManagedUser, error) {
 	out := []ManagedUser{}
 	for rows.Next() {
 		var u ManagedUser
-		if err := rows.Scan(&u.ID, &u.Name, &u.Enabled, &u.Admin, &u.Devices, &u.Username, &u.CredentialsConfigured, &u.ViewRules, &u.EditRules, &u.NotifyCamera, &u.NotifyLocation, &u.AvatarData, &u.Lights, &u.TV, &u.Camera, &u.Location, &u.Notifications, &u.Alerts); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.Enabled, &u.Admin, &u.Devices, &u.Username, &u.CredentialsConfigured, &u.ViewRules, &u.EditRules, &u.NotificationRevision, &u.NotifyCamera, &u.NotifyLocation, &u.AvatarData, &u.Lights, &u.TV, &u.Camera, &u.Location, &u.Notifications, &u.Alerts); err != nil {
 			return nil, err
 		}
 		out = append(out, u)
@@ -108,6 +110,13 @@ func (m *Manager) ManageUser(ctx context.Context, id string, in ManagedUser, rem
 		}
 		_, err = tx.ExecContext(ctx, `DELETE FROM users WHERE id=?`, id)
 	} else {
+		var revision int64
+		if err = tx.QueryRowContext(ctx, `SELECT notification_revision FROM users WHERE id=?`, id).Scan(&revision); err != nil {
+			return err
+		}
+		if in.NotificationRevision != revision {
+			return fmt.Errorf("notification settings changed, reload the profile")
+		}
 		name := strings.TrimSpace(in.Name)
 		if name == "" || len(name) > 100 {
 			return fmt.Errorf("user name must contain 1 to 100 bytes")
@@ -117,6 +126,9 @@ func (m *Manager) ManageUser(ctx context.Context, id string, in ManagedUser, rem
 			_, err = tx.ExecContext(ctx, `INSERT INTO feature_preferences(user_id,lights,tv,camera,location,notifications,alerts,updated_at) VALUES(?,?,?,?,?,?,?,?)
 				ON CONFLICT(user_id) DO UPDATE SET lights=excluded.lights,tv=excluded.tv,camera=excluded.camera,location=excluded.location,notifications=excluded.notifications,alerts=excluded.alerts,updated_at=excluded.updated_at`,
 				id, in.Lights, in.TV, in.Camera, in.Location, in.Notifications, in.Alerts, time.Now().UTC().Format(time.RFC3339Nano))
+		}
+		if err == nil && !in.Notifications {
+			err = store.ResetNotifications(ctx, tx, id)
 		}
 		if err == nil {
 			_, err = tx.ExecContext(ctx, `UPDATE devices SET is_admin=? WHERE user_id=?`, in.Admin, id)

@@ -11,6 +11,7 @@ import (
 // um APK ou painel antigo que não conhece as seis chaves não zera as
 // preferências da pessoa ao salvar o perfil.
 type managedUserInput struct {
+	NotificationRevision  *int64  `json:"notificationRevision"`
 	ID                    string  `json:"id"`
 	Name                  string  `json:"name"`
 	Enabled               bool    `json:"enabled"`
@@ -62,6 +63,12 @@ func (in managedUserInput) managed(current auth.ManagedUser) auth.ManagedUser {
 		Location:              boolOr(in.Location, current.Location),
 		Notifications:         boolOr(in.Notifications, current.Notifications),
 		Alerts:                boolOr(in.Alerts, current.Alerts),
+	}
+	user.NotificationRevision = current.NotificationRevision
+	if in.NotificationRevision != nil {
+		user.NotificationRevision = *in.NotificationRevision
+	} else if current.NotificationRevision > 0 {
+		user.NotifyCamera, user.NotifyLocation = current.NotifyCamera, current.NotifyLocation
 	}
 	if in.AvatarData != nil {
 		user.AvatarData = *in.AvatarData
@@ -120,6 +127,9 @@ func (s *Server) adminUpdateUser(w http.ResponseWriter, r *http.Request) {
 	if err := s.auth.ManageUser(r.Context(), current.ID, update, false); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
+	}
+	if !update.Notifications {
+		update.NotificationRevision++
 	}
 	update.Password = ""
 	update.ActorPassword = ""
