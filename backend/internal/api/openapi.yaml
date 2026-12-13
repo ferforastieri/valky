@@ -33,6 +33,14 @@ paths:
                 admin: {type: boolean}
                 actorPassword: {type: string, description: Senha de quem está operando o painel; obrigatória quando uma sessão de consulta promove alguém a administrador.}
                 devices: {type: integer, readOnly: true}
+                notifyCamera: {type: boolean, description: Sub-opção de Notificações; recebe alertas de câmera.}
+                notifyLocation: {type: boolean, description: Sub-opção de Notificações; recebe chegada/saída de áreas e bateria fraca.}
+                lights: {type: boolean, description: Mostra o módulo de luzes para esta pessoa. O administrador sempre vê.}
+                tv: {type: boolean, description: Mostra o controle de TV para esta pessoa. O administrador sempre vê.}
+                camera: {type: boolean, description: Mostra as câmeras para esta pessoa. O administrador sempre vê.}
+                location: {type: boolean, description: Permite o rastreamento e o mapa da família para esta pessoa.}
+                notifications: {type: boolean, description: "Master de push desta pessoa; desligado, não envia push, esconde a central de eventos e desliga os dois alertas."}
+                alerts: {type: boolean, description: Mostra a área de alertas desta pessoa; não altera o push.}
       responses:
         '200': {description: Updated}
         '400': {description: Invalid input or last active administrator}
@@ -587,26 +595,15 @@ paths:
         '403': {description: Administrator access required, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
   /settings/features:
     get:
-      summary: Read feature flags available to the authenticated account
-      description: Retorna as seis chaves mestre, as preferências pessoais do membro e o estado efetivo para esconder módulos. O administrador sempre recebe `effective` com tudo ligado.
+      summary: Read the feature flags of the authenticated account
+      description: Retorna as seis chaves da pessoa logada, as três preferências pessoais e o estado efetivo para esconder módulos. O administrador sempre recebe `effective` com tudo ligado.
       responses:
-        '200': {description: Feature flags, personal preferences and effective availability, content: {application/json: {schema: {$ref: '#/components/schemas/FeatureSettingsResponse'}}}}
+        '200': {description: Feature flags of the profile, personal preferences and effective availability, content: {application/json: {schema: {$ref: '#/components/schemas/FeatureSettingsResponse'}}}}
         '401': {description: Authentication required}
-    put:
-      summary: Change the six master feature flags as the administrator
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/FeatureFlags'}
-      responses:
-        '200': {description: Feature flags saved, content: {application/json: {schema: {$ref: '#/components/schemas/FeatureSettingsResponse'}}}}
-        '400': {description: Missing feature flag, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
-        '403': {description: Administrator access required, content: {application/json: {schema: {$ref: '#/components/schemas/APIError'}}}}
   /settings/features/personal:
     put:
       summary: Change the personal location, notifications and alerts preferences
-      description: Cada conta altera apenas as próprias preferências; as chaves mestre continuam exclusivas do administrador.
+      description: Cada conta altera apenas as próprias chaves pessoais; luzes, TV e câmera continuam exclusivas do administrador em "Gerenciar usuários".
       requestBody:
         required: true
         content:
@@ -1134,12 +1131,12 @@ components:
       type: object
       required: [lights, tv, camera, location, notifications, alerts]
       properties:
-        lights: {type: boolean, description: Módulo de luzes; o administrador sempre mantém acesso.}
-        tv: {type: boolean, description: Controles remotos de TV; o administrador sempre mantém acesso.}
-        camera: {type: boolean, description: Módulo de câmeras; o administrador sempre mantém acesso.}
-        location: {type: boolean, description: Disponibilidade mestre de localização para membros.}
-        notifications: {type: boolean, description: Disponibilidade mestre de notificações para membros.}
-        alerts: {type: boolean, description: Disponibilidade mestre de alertas para membros.}
+        lights: {type: boolean, description: Módulo de luzes liberado para esta pessoa.}
+        tv: {type: boolean, description: Controles remotos de TV liberados para esta pessoa.}
+        camera: {type: boolean, description: Módulo de câmeras liberado para esta pessoa.}
+        location: {type: boolean, description: Rastreamento e mapa da família liberados para esta pessoa.}
+        notifications: {type: boolean, description: Master de push e da central de eventos desta pessoa.}
+        alerts: {type: boolean, description: Área de alertas liberada para esta pessoa.}
     PersonalFeatures:
       type: object
       required: [location, notifications, alerts]
@@ -1202,6 +1199,14 @@ components:
         credentialsConfigured: {type: boolean, readOnly: true}
         password: {type: string, format: password, writeOnly: true, description: Optional administrator credential reset; revokes all user sessions}
         devices: {type: integer, readOnly: true}
+        notifyCamera: {type: boolean}
+        notifyLocation: {type: boolean}
+        lights: {type: boolean}
+        tv: {type: boolean}
+        camera: {type: boolean}
+        location: {type: boolean}
+        notifications: {type: boolean}
+        alerts: {type: boolean}
     LoginRequest:
       type: object
       required: [username, password, deviceName]

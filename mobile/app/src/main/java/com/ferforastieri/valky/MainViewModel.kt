@@ -1,6 +1,7 @@
 package com.ferforastieri.valky
 
 import android.net.Uri
+import com.ferforastieri.valky.feature.people.LocationTrackingService
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ferforastieri.valky.R
@@ -79,6 +80,15 @@ class MainViewModel @Inject constructor(
 
     init {
         if (_paired.value) viewModelScope.launch { runCatching { api.featureSettings() } }
+        // Localização desligada pelo administrador (ou pelo próprio membro)
+        // para o rastreamento na hora, inclusive se o serviço já estava ativo.
+        viewModelScope.launch {
+            api.featureSettings.collect { settings ->
+                if (!_admin.value && settings?.effective?.location == false) {
+                    LocationTrackingService.stop(context)
+                }
+            }
+        }
     }
 
     fun acceptPairingLink(uri: Uri?) {

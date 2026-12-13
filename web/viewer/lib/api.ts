@@ -151,7 +151,25 @@ export const clock = (value: string): string =>
       }).format(new Date(value))
     : "—";
 export const key = (value: string) => encodeURIComponent(value);
-export interface ManagedUser { id: string; name: string; enabled: boolean; admin: boolean; devices: number; username: string; credentialsConfigured: boolean; viewRules: boolean; editRules: boolean }
+export interface ManagedUser {
+  id: string;
+  name: string;
+  enabled: boolean;
+  admin: boolean;
+  devices: number;
+  username: string;
+  credentialsConfigured: boolean;
+  viewRules: boolean;
+  editRules: boolean;
+  notifyCamera: boolean;
+  notifyLocation: boolean;
+  lights: boolean;
+  tv: boolean;
+  camera: boolean;
+  location: boolean;
+  notifications: boolean;
+  alerts: boolean;
+}
 export class API {
  admin = false;
  viewRules = false;

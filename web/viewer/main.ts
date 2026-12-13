@@ -1136,21 +1136,61 @@ async function renderUsers() {
   } catch (error) { target.textContent = (error as Error).message; }
 }
 
+const featureSwitch = (
+  name: string,
+  title: string,
+  description: string,
+  checked: boolean,
+  disabled = false,
+  indented = false,
+) =>
+  `<label class="setting-row"${indented ? ' style="margin-left:18px"' : ''}><span><strong>${e(title)}</strong><small>${e(description)}</small></span><input class="project-switch" type="checkbox" role="switch" name="${name}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}></label>`;
+
 function editUser(user: ManagedUser) {
   openDetails(user.name, 'GERENCIAR PESSOA');
   const body = $('#detail-body');
-  body.innerHTML = `<form id="user-editor" class="editor-form"><div class="editor-context"><span class="avatar">${e(user.name.slice(0,1).toUpperCase())}</span><div><strong>${e(user.name)}</strong><small>${user.devices} dispositivo(s) vinculado(s)</small></div></div><section class="editor-section"><h3>Perfil</h3><label class="field-label" for="user-name">Nome da pessoa</label><input id="user-name" name="name" value="${e(user.name)}" required maxlength="100" autocomplete="off"></section><section class="editor-section"><h3>Permissões</h3><label class="field-label" for="user-role">Papel no sistema</label><select id="user-role" name="admin"><option value="false" ${!user.admin ? 'selected' : ''}>Membro</option><option value="true" ${user.admin ? 'selected' : ''}>Administrador</option></select><p class="muted">Administradores podem gerenciar pessoas e configurações do sistema.</p><label class="field-label" for="actor-password">Sua senha</label><input id="actor-password" name="actorPassword" type="password" autocomplete="current-password" placeholder="Pedida só ao promover alguém"><p class="muted">Transformar um membro em administrador pelo painel exige a sua senha, mesmo com a sessão aberta.</p><label class="setting-row"><span><strong>Visualizar regras</strong><small>Consultar as regras das câmeras.</small></span><input class="project-switch" type="checkbox" name="viewRules" ${user.viewRules?'checked':''}></label><label class="setting-row"><span><strong>Editar regras</strong><small>Alterar regras e seus destinatários.</small></span><input class="project-switch" type="checkbox" name="editRules" ${user.editRules?'checked':''}></label><label class="setting-row"><span><strong>Acesso ao sistema</strong><small>Desativar bloqueia os dispositivos desta pessoa.</small></span><input class="project-switch" type="checkbox" role="switch" name="enabled" ${user.enabled ? 'checked' : ''}></label></section><section class="editor-section"><h3>${user.credentialsConfigured ? 'Redefinir acesso' : 'Configurar acesso'}</h3><label for="account-username">Usuário</label><input id="account-username" name="username" value="${e(user.username)}" autocomplete="off"><label for="account-password">Nova senha (opcional)</label><input id="account-password" name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password"><p class="muted">Preencha a senha para definir as credenciais. As sessões desta pessoa serão encerradas.</p></section><p role="status" class="error" id="user-result"></p><div class="editor-footer"><button type="button" class="danger quiet" id="remove-user">Remover pessoa</button><button type="submit" class="primary">Salvar alterações</button></div><div id="remove-confirm" class="notice" hidden><p>Remover ${e(user.name)} e revogar o acesso dos seus dispositivos?</p><button type="button" class="danger" id="confirm-remove">Confirmar remoção</button><button type="button" class="quiet" id="cancel-remove">Cancelar</button></div></form>`;
+  const notifications = user.admin || user.notifications;
+  const features = `<section class="editor-section"><h3>O que esta pessoa pode usar</h3><p class="muted">${user.admin ? 'Administrador sempre tem acesso a tudo; as chaves de módulos ficam ligadas.' : 'Escolha os módulos e recursos liberados para esta pessoa.'}</p>${featureSwitch('lights', 'Luzes', 'Mostra o módulo de luzes para esta pessoa.', user.admin || user.lights, user.admin)}${featureSwitch('tv', 'TV', 'Mostra o controle de TV para esta pessoa.', user.admin || user.tv, user.admin)}${featureSwitch('camera', 'Câmera', 'Mostra as câmeras para esta pessoa.', user.admin || user.camera, user.admin)}${featureSwitch('location', 'Localização', 'Mapa da família e rastreamento deste celular.', user.admin || user.location, user.admin)}${featureSwitch('notifications', 'Notificações', 'Avisos no celular e central de eventos. Desligado, os dois alertas abaixo também ficam off.', notifications, user.admin)}${featureSwitch('notifyCamera', 'Alertas de câmera', 'Recebe notificações e alarmes das câmeras.', notifications && user.notifyCamera, !notifications, true)}${featureSwitch('notifyLocation', 'Alertas de localização', 'Chegada, saída de áreas e bateria fraca.', notifications && user.notifyLocation, !notifications, true)}${featureSwitch('alerts', 'Alertas', 'Área de alertas de localização.', user.admin || user.alerts, user.admin)}</section>`;
+  body.innerHTML = `<form id="user-editor" class="editor-form"><div class="editor-context"><span class="avatar">${e(user.name.slice(0,1).toUpperCase())}</span><div><strong>${e(user.name)}</strong><small>${user.devices} dispositivo(s) vinculado(s)</small></div></div><section class="editor-section"><h3>Perfil</h3><label class="field-label" for="user-name">Nome da pessoa</label><input id="user-name" name="name" value="${e(user.name)}" required maxlength="100" autocomplete="off"></section><section class="editor-section"><h3>Permissões</h3><label class="field-label" for="user-role">Papel no sistema</label><select id="user-role" name="admin"><option value="false" ${!user.admin ? 'selected' : ''}>Membro</option><option value="true" ${user.admin ? 'selected' : ''}>Administrador</option></select><p class="muted">Administradores podem gerenciar pessoas e configurações do sistema.</p><label class="field-label" for="actor-password">Sua senha</label><input id="actor-password" name="actorPassword" type="password" autocomplete="current-password" placeholder="Pedida só ao promover alguém"><p class="muted">Transformar um membro em administrador pelo painel exige a sua senha, mesmo com a sessão aberta.</p><label class="setting-row"><span><strong>Visualizar regras</strong><small>Consultar as regras das câmeras.</small></span><input class="project-switch" type="checkbox" name="viewRules" ${user.viewRules?'checked':''}></label><label class="setting-row"><span><strong>Editar regras</strong><small>Alterar regras e seus destinatários.</small></span><input class="project-switch" type="checkbox" name="editRules" ${user.editRules?'checked':''}></label><label class="setting-row"><span><strong>Acesso ao sistema</strong><small>Desativar bloqueia os dispositivos desta pessoa.</small></span><input class="project-switch" type="checkbox" role="switch" name="enabled" ${user.enabled ? 'checked' : ''}></label></section>${features}<section class="editor-section"><h3>${user.credentialsConfigured ? 'Redefinir acesso' : 'Configurar acesso'}</h3><label for="account-username">Usuário</label><input id="account-username" name="username" value="${e(user.username)}" autocomplete="off"><label for="account-password">Nova senha (opcional)</label><input id="account-password" name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password"><p class="muted">Preencha a senha para definir as credenciais. As sessões desta pessoa serão encerradas.</p></section><p role="status" class="error" id="user-result"></p><div class="editor-footer"><button type="button" class="danger quiet" id="remove-user">Remover pessoa</button><button type="submit" class="primary">Salvar alterações</button></div><div id="remove-confirm" class="notice" hidden><p>Remover ${e(user.name)} e revogar o acesso dos seus dispositivos?</p><button type="button" class="danger" id="confirm-remove">Confirmar remoção</button><button type="button" class="quiet" id="cancel-remove">Cancelar</button></div></form>`;
   modalCleanups.push(styleSelects(body));
   const form = $<HTMLFormElement>('#user-editor');
   const view = form.querySelector<HTMLInputElement>('[name=viewRules]')!;
   const edit = form.querySelector<HTMLInputElement>('[name=editRules]')!;
   view.onchange = () => { if (!view.checked) edit.checked = false; };
   edit.onchange = () => { if (edit.checked) view.checked = true; };
+  const notificationsInput = form.querySelector<HTMLInputElement>('[name=notifications]')!;
+  const notifyCamera = form.querySelector<HTMLInputElement>('[name=notifyCamera]')!;
+  const notifyLocation = form.querySelector<HTMLInputElement>('[name=notifyLocation]')!;
+  const syncNotifications = () => {
+    const on = notificationsInput.checked;
+    notifyCamera.disabled = !on;
+    notifyLocation.disabled = !on;
+    if (!on) { notifyCamera.checked = false; notifyLocation.checked = false; }
+  };
+  notificationsInput.onchange = syncNotifications;
+  syncNotifications();
   const run = async (remove: boolean) => {
     const buttons = Array.from(form.querySelectorAll('button')); buttons.forEach(button => button.disabled = true);
     try {
       const data = new FormData(form);
-      await api.mutate(`/admin/users/${key(user.id)}`, remove ? 'DELETE' : 'PUT', remove ? undefined : { name: String(data.get('name')).trim(), enabled: data.has('enabled'), admin: data.get('admin') === 'true', viewRules: data.has('viewRules'), editRules: data.has('editRules'), username: String(data.get('username')).trim(), password: String(data.get('password')), actorPassword: String(data.get('actorPassword') ?? '') });
+      await api.mutate(`/admin/users/${key(user.id)}`, remove ? 'DELETE' : 'PUT', remove ? undefined : {
+        name: String(data.get('name')).trim(),
+        enabled: data.has('enabled'),
+        admin: data.get('admin') === 'true',
+        viewRules: data.has('viewRules'),
+        editRules: data.has('editRules'),
+        username: String(data.get('username')).trim(),
+        password: String(data.get('password')),
+        actorPassword: String(data.get('actorPassword') ?? ''),
+        notifyCamera: data.has('notifyCamera'),
+        notifyLocation: data.has('notifyLocation'),
+        lights: user.admin || data.has('lights'),
+        tv: user.admin || data.has('tv'),
+        camera: user.admin || data.has('camera'),
+        location: user.admin || data.has('location'),
+        notifications: user.admin || data.has('notifications'),
+        alerts: user.admin || data.has('alerts'),
+      });
       if (form.isConnected) dialog.close();
       await renderUsers();
     } catch (error) { if (form.isConnected) $('#user-result').textContent = (error as Error).message; }

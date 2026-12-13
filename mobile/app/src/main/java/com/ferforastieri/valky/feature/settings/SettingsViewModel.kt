@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ferforastieri.valky.R
 import com.ferforastieri.valky.core.action.MobileActionGate
-import com.ferforastieri.valky.core.model.FeatureFlags
 import com.ferforastieri.valky.core.model.PersonalFeatures
 import com.ferforastieri.valky.core.model.RetentionSettings
 import com.ferforastieri.valky.core.network.ValkyApi
@@ -85,6 +84,7 @@ class SettingsViewModel @Inject constructor(
     private val _access = MutableStateFlow(CloudflareAccessState())
     val access = _access.asStateFlow()
     val features = api.featureSettings
+    val me = repository.me
     private val _controls = MutableStateFlow(FeatureControlsState())
     val controls = _controls.asStateFlow()
 
@@ -118,8 +118,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
-     * O administrador grava as seis chaves mestre; o membro grava apenas as três
-     * preferências pessoais. A tela nunca espera a rede para refletir o toque.
+     * O membro grava só as três chaves pessoais. Notificações é o master de
+     * push: ao desligar, os dois alertas que ficam dentro dele também desligam.
+     * A tela nunca espera a rede para refletir o toque.
      */
     fun setFeature(key: String, enabled: Boolean) {
         if (_controls.value.saving) return
@@ -127,28 +128,37 @@ class SettingsViewModel @Inject constructor(
         _controls.value = _controls.value.copy(saving = true, error = null)
         viewModelScope.launch {
             try {
-                val admin = sessions.get()?.admin == true
                 runCatching {
-                    if (admin) {
-                        api.saveFeatureFlags(
-                            FeatureFlags(
-                                lights = if (key == "lights") enabled else current.lights,
-                                tv = if (key == "tv") enabled else current.tv,
-                                camera = if (key == "camera") enabled else current.camera,
-                                location = if (key == "location") enabled else current.location,
-                                notifications = if (key == "notifications") enabled else current.notifications,
-                                alerts = if (key == "alerts") enabled else current.alerts,
-                            ),
-                        )
-                    } else {
-                        api.savePersonalFeatures(
-                            PersonalFeatures(
-                                location = if (key == "location") enabled else current.personal.location,
-                                notifications = if (key == "notifications") enabled else current.personal.notifications,
-                                alerts = if (key == "alerts") enabled else current.personal.alerts,
-                            ),
-                        )
+                    api.savePersonalFeatures(
+                        PersonalFeatures(
+                            location = if (key == "location") enabled else current.personal.location,
+                            notifications = if (key == "notifications") enabled else current.personal.notifications,
+                            alerts = if (key == "alerts") enabled else current.personal.alerts,
+                        ),
+                    )
+                    if (key == "notifications" && !enabled) {
+                        repository.me.value?.let { repository.updateMe(it.copy(notifyCamera = false, notifyLocation = false)) }
                     }
+                }.onFailure { _controls.value = _controls.value.copy(error = it.message) }
+            } finally {
+                _controls.value = _controls.value.copy(saving = false)
+            }
+        }
+    }
+
+    /** Os dois alertas ficam dentro de Notificações e usam o perfil da pessoa. */
+    fun setNotificationOption(key: String, enabled: Boolean) {
+        if (_controls.value.saving) return
+        _controls.value = _controls.value.copy(saving = true, error = null)
+        viewModelScope.launch {
+            try {
+                runCatching {
+                    val current = repository.me.value ?: api.me()
+                    val updated = when (key) {
+                        "camera" -> current.copy(notifyCamera = enabled)
+                        else -> current.copy(notifyLocation = enabled)
+                    }
+                    repository.updateMe(updated)
                 }.onFailure { _controls.value = _controls.value.copy(error = it.message) }
             } finally {
                 _controls.value = _controls.value.copy(saving = false)

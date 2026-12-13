@@ -102,10 +102,29 @@ class LocationTrackingService : Service() {
             .isSuccess
         if (!foreground) { stopSelf(); return START_NOT_STICKY }
         scheduleWatchdog()
+        // Mesmo após reinício do aparelho, confira o perfil antes de pedir GPS.
+        scope.launch {
+            val allowed = runCatching { api.featureSettings().effective.location }.getOrNull()
+            mainHandler.post {
+                if (!destroyed && owner == sessionKey()) {
+                    when (allowed) {
+                        false -> stop(this@LocationTrackingService)
+                        true -> beginTracking(intent)
+                        null -> if (!updatesRegistered) stopSelf(startId)
+                    }
+                }
+            }
+        }
+        return START_STICKY
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun beginTracking(intent: Intent?) {
+        if (!hasLocationPermission()) return
         // Re-entering the app must request a new fix even if periodic updates
         // were already registered before an OEM suspended location delivery.
         if (intent?.getBooleanExtra("refresh", false) == true || intent?.getBooleanExtra(EXTRA_WATCHDOG, false) == true || !updatesRegistered) requestFreshLocation()
-        if (updatesRegistered) return START_STICKY
+        if (updatesRegistered) return
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, CHECK_INTERVAL_MS)
             .setMinUpdateIntervalMillis(CHECK_INTERVAL_MS)
             .setMinUpdateDistanceMeters(0f)
@@ -123,7 +142,6 @@ class LocationTrackingService : Service() {
                     Log.w("ValkyLocation", "Location updates unavailable: ${it.javaClass.simpleName}")
                 }
         }.onFailure { updatesRegistered = false; LocationTrackingStatus.set(LocationTrackingStatus.State.LocationUnavailable) }
-        return START_STICKY
     }
 
     @SuppressLint("MissingPermission")

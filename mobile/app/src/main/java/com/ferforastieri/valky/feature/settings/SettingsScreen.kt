@@ -51,7 +51,6 @@ import com.composables.icons.lucide.Camera
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Database
 import com.composables.icons.lucide.Languages
-import com.composables.icons.lucide.Lightbulb
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Moon
 import com.composables.icons.lucide.MapPin
@@ -59,7 +58,6 @@ import com.composables.icons.lucide.ShieldCheck
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Smartphone
 import com.composables.icons.lucide.Sun
-import com.composables.icons.lucide.Tv
 import com.composables.icons.lucide.UserPlus
 import com.ferforastieri.valky.feature.people.LocationTrackingService
 import androidx.compose.foundation.shape.CircleShape
@@ -81,6 +79,8 @@ fun SettingsScreen(main: MainViewModel, viewModel: SettingsViewModel = hiltViewM
     val access by viewModel.access.collectAsStateWithLifecycle()
     val featureSettings by viewModel.features.collectAsStateWithLifecycle()
     val featureControls by viewModel.controls.collectAsStateWithLifecycle()
+    val me by viewModel.me.collectAsStateWithLifecycle()
+    val locationEnabled = featureSettings?.effective?.location == true
     val batteryUnrestricted = context.getSystemService(android.os.PowerManager::class.java)
         .isIgnoringBatteryOptimizations(context.packageName)
     var showUsers by remember { mutableStateOf(false) }
@@ -128,7 +128,7 @@ fun SettingsScreen(main: MainViewModel, viewModel: SettingsViewModel = hiltViewM
             !foregroundLocationAllowed -> foregroundLocationRequest.launch(Manifest.permission.ACCESS_FINE_LOCATION)
             Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && !backgroundLocationAllowed -> backgroundLocationRequest.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !backgroundLocationAllowed -> context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:${context.packageName}")))
-            else -> LocationTrackingService.start(context)
+            else -> if (locationEnabled) LocationTrackingService.start(context)
         }
     }
 
@@ -137,6 +137,7 @@ fun SettingsScreen(main: MainViewModel, viewModel: SettingsViewModel = hiltViewM
         fullScreenAllowed = fullScreenAllowed,
         dndAllowed = dndAllowed,
         locationAllowed = locationAllowed,
+        locationEnabled = locationEnabled,
         firebaseConfigured = pushConfiguration.configured,
         batteryUnrestricted = batteryUnrestricted,
         onNotifications = {
@@ -240,14 +241,16 @@ fun SettingsScreen(main: MainViewModel, viewModel: SettingsViewModel = hiltViewM
             onDismiss = { if (!access.busy) showAccess = false },
         )
     }
-    if (showControls) {
+    if (showControls && !admin) {
         FeatureControlsSheet(
-            admin = admin,
             settings = featureSettings,
+            notifyCamera = featureSettings?.notifications != false && (me?.notifyCamera ?: true),
+            notifyLocation = featureSettings?.notifications != false && (me?.notifyLocation ?: true),
             loading = featureControls.loading,
             saving = featureControls.saving,
             error = featureControls.error,
             onToggle = viewModel::setFeature,
+            onNotificationToggle = viewModel::setNotificationOption,
             onRetry = viewModel::refreshFeatures,
             onDismiss = { if (!featureControls.saving) showControls = false },
         )
@@ -294,12 +297,14 @@ fun SettingsContent(
             stringResource(R.string.permissions),
             stringResource(R.string.permissions_summary, permissionsReady, permissionsTotal),
         ) { onPermissions() }
-        SettingsCard(
-            Lucide.SlidersHorizontal,
-            stringResource(R.string.feature_controls),
-            stringResource(R.string.feature_controls_summary),
-            onClick = onControls,
-        )
+        if (!admin) {
+            SettingsCard(
+                Lucide.SlidersHorizontal,
+                stringResource(R.string.feature_controls),
+                stringResource(R.string.feature_controls_summary),
+                onClick = onControls,
+            )
+        }
         SettingsCard(
             Lucide.ShieldCheck,
             stringResource(R.string.cloudflare_access),
@@ -340,12 +345,14 @@ fun SettingsContent(
 
 @Composable
 private fun FeatureControlsSheet(
-    admin: Boolean,
     settings: FeatureSettings?,
+    notifyCamera: Boolean,
+    notifyLocation: Boolean,
     loading: Boolean,
     saving: Boolean,
     error: String?,
     onToggle: (String, Boolean) -> Unit,
+    onNotificationToggle: (String, Boolean) -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -355,12 +362,14 @@ private fun FeatureControlsSheet(
         dismissEnabled = !saving,
     ) {
         FeatureControlsContent(
-            admin = admin,
             settings = settings,
+            notifyCamera = notifyCamera,
+            notifyLocation = notifyLocation,
             loading = loading,
             saving = saving,
             error = error,
             onToggle = onToggle,
+            onNotificationToggle = onNotificationToggle,
             onRetry = onRetry,
         )
     }
@@ -368,12 +377,14 @@ private fun FeatureControlsSheet(
 
 @Composable
 internal fun FeatureControlsContent(
-    admin: Boolean,
     settings: FeatureSettings?,
+    notifyCamera: Boolean,
+    notifyLocation: Boolean,
     loading: Boolean,
     saving: Boolean,
     error: String?,
     onToggle: (String, Boolean) -> Unit,
+    onNotificationToggle: (String, Boolean) -> Unit,
     onRetry: () -> Unit,
 ) {
     if (settings == null) {
@@ -388,23 +399,44 @@ internal fun FeatureControlsContent(
         }
         return
     }
-    val hint = stringResource(if (admin) R.string.feature_admin_hint else R.string.feature_personal_hint)
-    if (admin) {
-        FeatureSection(stringResource(R.string.feature_system_section))
-        FeatureControlRow(Lucide.Lightbulb, stringResource(R.string.feature_lights), settings.lights, hint, !saving) { onToggle("lights", it) }
-        FeatureControlRow(Lucide.Tv, stringResource(R.string.feature_tv), settings.tv, hint, !saving) { onToggle("tv", it) }
-        FeatureControlRow(Lucide.Camera, stringResource(R.string.feature_camera), settings.camera, hint, !saving) { onToggle("camera", it) }
-        Spacer(Modifier.height(14.dp))
-        FeatureSection(stringResource(R.string.feature_admin_section))
-        FeatureControlRow(Lucide.MapPin, stringResource(R.string.feature_location), settings.location, hint, !saving) { onToggle("location", it) }
-        FeatureControlRow(Lucide.Bell, stringResource(R.string.feature_notifications), settings.notifications, hint, !saving) { onToggle("notifications", it) }
-        FeatureControlRow(Lucide.AlarmClock, stringResource(R.string.feature_alerts), settings.alerts, hint, !saving) { onToggle("alerts", it) }
-    } else {
-        FeatureSection(stringResource(R.string.feature_personal_section))
-        FeatureControlRow(Lucide.MapPin, stringResource(R.string.feature_location), settings.personal.location, hint, !saving) { onToggle("location", it) }
-        FeatureControlRow(Lucide.Bell, stringResource(R.string.feature_notifications), settings.personal.notifications, hint, !saving) { onToggle("notifications", it) }
-        FeatureControlRow(Lucide.AlarmClock, stringResource(R.string.feature_alerts), settings.personal.alerts, hint, !saving) { onToggle("alerts", it) }
-    }
+    FeatureSection(stringResource(R.string.feature_personal_section))
+    FeatureControlRow(
+        Lucide.MapPin,
+        stringResource(R.string.feature_location),
+        settings.location,
+        stringResource(R.string.feature_location_hint),
+        !saving,
+    ) { onToggle("location", it) }
+    FeatureControlRow(
+        Lucide.Bell,
+        stringResource(R.string.feature_notifications),
+        settings.notifications,
+        stringResource(R.string.feature_notifications_hint),
+        !saving,
+    ) { onToggle("notifications", it) }
+    FeatureControlRow(
+        Lucide.Camera,
+        stringResource(R.string.feature_camera_alerts),
+        settings.notifications && notifyCamera,
+        stringResource(R.string.feature_camera_alerts_hint),
+        !saving && settings.notifications,
+        modifier = Modifier.padding(start = 18.dp),
+    ) { if (settings.notifications) onNotificationToggle("camera", it) }
+    FeatureControlRow(
+        Lucide.BellRing,
+        stringResource(R.string.feature_location_alerts),
+        settings.notifications && notifyLocation,
+        stringResource(R.string.feature_location_alerts_hint),
+        !saving && settings.notifications,
+        modifier = Modifier.padding(start = 18.dp),
+    ) { if (settings.notifications) onNotificationToggle("location", it) }
+    FeatureControlRow(
+        Lucide.AlarmClock,
+        stringResource(R.string.feature_alerts),
+        settings.alerts,
+        stringResource(R.string.feature_alerts_hint),
+        !saving,
+    ) { onToggle("alerts", it) }
     if (error != null) {
         Spacer(Modifier.height(10.dp))
         Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -433,10 +465,11 @@ private fun FeatureControlRow(
     checked: Boolean,
     hint: String,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -622,6 +655,7 @@ private fun permissionEntries(
     fullScreenAllowed: Boolean,
     dndAllowed: Boolean,
     locationAllowed: Boolean,
+    locationEnabled: Boolean,
     firebaseConfigured: Boolean,
     batteryUnrestricted: Boolean,
     onNotifications: () -> Unit,
@@ -630,14 +664,16 @@ private fun permissionEntries(
     onLocation: () -> Unit,
     onFirebase: () -> Unit,
     onBattery: () -> Unit,
-): List<PermissionEntry> = listOf(
-    PermissionEntry(Lucide.Bell, stringResource(R.string.notification_permission), stringResource(if (notificationsAllowed) R.string.permission_allowed else R.string.permission_required), notificationsAllowed, onNotifications),
-    PermissionEntry(Lucide.AlarmClock, stringResource(R.string.full_screen_alarms), stringResource(if (fullScreenAllowed) R.string.permission_allowed else R.string.permission_required), fullScreenAllowed, onFullScreen),
-    PermissionEntry(Lucide.MapPin, stringResource(R.string.permission_location), stringResource(if (locationAllowed) R.string.permission_allowed else R.string.permission_location_needed), locationAllowed, onLocation),
-    PermissionEntry(Lucide.BellRing, stringResource(R.string.firebase_service_account), stringResource(if (firebaseConfigured) R.string.permission_allowed else R.string.permission_required), firebaseConfigured, onFirebase),
-    PermissionEntry(Lucide.Battery, stringResource(R.string.battery_optimization), stringResource(if (batteryUnrestricted) R.string.permission_allowed else R.string.permission_required), batteryUnrestricted, onBattery),
-    PermissionEntry(Lucide.BellOff, stringResource(R.string.do_not_disturb_access), stringResource(if (dndAllowed) R.string.permission_allowed else R.string.permission_optional), dndAllowed, onDnd),
-)
+): List<PermissionEntry> = buildList {
+    add(PermissionEntry(Lucide.Bell, stringResource(R.string.notification_permission), stringResource(if (notificationsAllowed) R.string.permission_allowed else R.string.permission_required), notificationsAllowed, onNotifications))
+    add(PermissionEntry(Lucide.AlarmClock, stringResource(R.string.full_screen_alarms), stringResource(if (fullScreenAllowed) R.string.permission_allowed else R.string.permission_required), fullScreenAllowed, onFullScreen))
+    if (locationEnabled) {
+        add(PermissionEntry(Lucide.MapPin, stringResource(R.string.permission_location), stringResource(if (locationAllowed) R.string.permission_allowed else R.string.permission_location_needed), locationAllowed, onLocation))
+    }
+    add(PermissionEntry(Lucide.BellRing, stringResource(R.string.firebase_service_account), stringResource(if (firebaseConfigured) R.string.permission_allowed else R.string.permission_required), firebaseConfigured, onFirebase))
+    add(PermissionEntry(Lucide.Battery, stringResource(R.string.battery_optimization), stringResource(if (batteryUnrestricted) R.string.permission_allowed else R.string.permission_required), batteryUnrestricted, onBattery))
+    add(PermissionEntry(Lucide.BellOff, stringResource(R.string.do_not_disturb_access), stringResource(if (dndAllowed) R.string.permission_allowed else R.string.permission_optional), dndAllowed, onDnd))
+}
 
 @Composable
 private fun PermissionOption(

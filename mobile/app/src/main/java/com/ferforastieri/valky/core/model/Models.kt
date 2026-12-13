@@ -100,7 +100,27 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class LocationReport(val latitude: Double, val longitude: Double, val accuracy: Double, val occurredAt: String, @kotlinx.serialization.EncodeDefault val battery: Int = -1)
 
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-@Serializable data class ManagedUser(val id:String="",val name:String,@kotlinx.serialization.EncodeDefault val enabled:Boolean=true,val admin:Boolean=false,val devices:Int=0,val username:String="",val credentialsConfigured:Boolean=false,val viewRules:Boolean=false,val editRules:Boolean=false,@kotlinx.serialization.EncodeDefault val notifyCamera:Boolean=true,@kotlinx.serialization.EncodeDefault val notifyLocation:Boolean=true,val avatarData:String="",val password:String="")
+@Serializable data class ManagedUser(
+    val id:String="",
+    val name:String,
+    @kotlinx.serialization.EncodeDefault val enabled:Boolean=true,
+    val admin:Boolean=false,
+    val devices:Int=0,
+    val username:String="",
+    val credentialsConfigured:Boolean=false,
+    val viewRules:Boolean=false,
+    val editRules:Boolean=false,
+    @kotlinx.serialization.EncodeDefault val notifyCamera:Boolean=true,
+    @kotlinx.serialization.EncodeDefault val notifyLocation:Boolean=true,
+    @kotlinx.serialization.EncodeDefault val lights:Boolean=true,
+    @kotlinx.serialization.EncodeDefault val tv:Boolean=true,
+    @kotlinx.serialization.EncodeDefault val camera:Boolean=true,
+    @kotlinx.serialization.EncodeDefault val location:Boolean=true,
+    @kotlinx.serialization.EncodeDefault val notifications:Boolean=true,
+    @kotlinx.serialization.EncodeDefault val alerts:Boolean=true,
+    val avatarData:String="",
+    val password:String=""
+)
 
 @Serializable data class SessionPermissions(val admin:Boolean=false,val readOnly:Boolean=false,val viewRules:Boolean=false,val editRules:Boolean=false,val username:String="",val credentialsConfigured:Boolean=false)
 

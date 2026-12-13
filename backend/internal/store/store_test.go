@@ -132,3 +132,40 @@ func TestOpenRemovesRuleConfidenceCriterion(t *testing.T) {
 		t.Fatalf("confidence column was not removed: exists=%v err=%v", exists, checkErr)
 	}
 }
+
+func TestOpenMigratesFeaturePreferencesToSixFlags(t *testing.T) {
+	path := t.TempDir() + "/legacy-features.db"
+	legacy, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = legacy.Exec(`CREATE TABLE feature_preferences (
+      user_id TEXT PRIMARY KEY, location INTEGER NOT NULL DEFAULT 1,
+      notifications INTEGER NOT NULL DEFAULT 1, alerts INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL
+    ); INSERT INTO feature_preferences(user_id,location,notifications,alerts,updated_at)
+      VALUES('ana',0,1,0,'2026-01-01T00:00:00Z')`)
+	legacy.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, column := range []string{"lights", "tv", "camera"} {
+		exists, checkErr := columnExists(context.Background(), db.DB, "feature_preferences", column)
+		if checkErr != nil || !exists {
+			t.Fatalf("column %s was not migrated: %v", column, checkErr)
+		}
+	}
+	var lights, tv, camera, location, notifications, alerts int
+	if err = db.DB.QueryRow(`SELECT lights,tv,camera,location,notifications,alerts FROM feature_preferences WHERE user_id='ana'`).
+		Scan(&lights, &tv, &camera, &location, &notifications, &alerts); err != nil {
+		t.Fatal(err)
+	}
+	if lights != 1 || tv != 1 || camera != 1 || location != 0 || notifications != 1 || alerts != 0 {
+		t.Fatalf("unexpected migrated values: %d %d %d %d %d %d", lights, tv, camera, location, notifications, alerts)
+	}
+}
