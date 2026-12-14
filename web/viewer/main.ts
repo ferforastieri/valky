@@ -42,6 +42,7 @@ import {
   visiblePages,
 } from "./lib/routes";
 import type { Access, Page } from "./lib/routes";
+import { shouldClearDetails } from "./lib/dialog";
 import { live } from "./lib/live";
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -857,7 +858,7 @@ async function openInterval(bucket: ActivityBucket, cameraId = eventCamera === "
       list.querySelectorAll<HTMLElement>("[data-event]").forEach((button) => {
         button.addEventListener("click", () => {
           const id = button.dataset.event;
-          if (id) { dialog.close(); void openEvent(id); }
+          if (id) void openEvent(id);
         });
       });
     } catch (error) {
@@ -887,7 +888,7 @@ async function openEvent(id: string) {
     ])}<div class="media-actions">${event.clipStatus === "ready" ? `<button id="play-clip" class="primary">${icon("play")} Reproduzir clipe</button>` : ""}${event.cameraId && access().features.camera ? `<button id="event-camera-link" class="quiet">${icon("camera")} Abrir câmera</button>` : ""}</div>${event.acknowledgedAt ? "" : `<button id="ack-event" class="primary wide">${icon("check")} Marcar como lido</button>`}<p id="event-action-status" class="error" role="status"></p>`;
     $("#event-camera-link")?.addEventListener("click", () => {
       const cameraId = event.cameraId;
-      if (cameraId) { dialog.close(); void openCamera(cameraId); }
+      if (cameraId) void openCamera(cameraId);
     });
     $("#ack-event")?.addEventListener("click", async (actionEvent) => {
       const button = actionEvent.currentTarget as HTMLButtonElement;
@@ -1123,7 +1124,7 @@ async function openCamera(cameraId: string) {
       button.disabled = false;
     }
   };
-  $("#camera-edit")?.addEventListener("click", () => { dialog.close(); openCameraForm(camera); });
+  $("#camera-edit")?.addEventListener("click", () => openCameraForm(camera));
   $("#camera-rediscover")?.addEventListener("click", async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     button.disabled = true;
@@ -1168,7 +1169,7 @@ async function openCamera(cameraId: string) {
       ? `<div class="panel">${own.map(eventRow).join("")}</div>`
       : `<p class="muted">Nenhum evento desta câmera no período carregado.</p>`;
     eventTarget.querySelectorAll<HTMLElement>("[data-event]").forEach((button) => {
-      button.addEventListener("click", () => { const id = button.dataset.event; if (id) { dialog.close(); void openEvent(id); } });
+      button.addEventListener("click", () => { const id = button.dataset.event; if (id) void openEvent(id); });
     });
   }
   const rulesTarget = $("#camera-rules");
@@ -1178,7 +1179,7 @@ async function openCamera(cameraId: string) {
       ? `<div class="panel">${own.map((rule) => `<button class="activity-row" data-rule="${e(rule.id)}"><span class="tile-icon">${icon("rule")}</span><span class="activity-main"><strong>${e(rule.name)}</strong><small>${e(rule.detectorTypes.map((type) => labels[type] || type).join(", "))}</small></span>${icon("arrow")}</button>`).join("")}</div>`
       : `<p class="muted">Nenhuma regra para esta câmera.</p>`;
     rulesTarget.querySelectorAll<HTMLElement>("[data-rule]").forEach((button) => {
-      button.addEventListener("click", () => { const id = button.dataset.rule; if (id) { dialog.close(); void openRule(id); } });
+      button.addEventListener("click", () => { const id = button.dataset.rule; if (id) void openRule(id); });
     });
   }
 
@@ -1295,7 +1296,6 @@ async function openCameraStats(cameraId: string) {
         if (Number.isNaN(start.getTime())) return;
         const end = new Date(start.getTime() + 86_400_000);
         const bucket = { start: start.toISOString(), end: end.toISOString(), count: 0 };
-        dialog.close();
         void openInterval(bucket, cameraId);
       });
     });
@@ -1305,7 +1305,6 @@ async function openCameraStats(cameraId: string) {
         const now = new Date();
         const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour));
         const end = new Date(start.getTime() + 3_600_000);
-        dialog.close();
         void openInterval({ start: start.toISOString(), end: end.toISOString(), count: 0 }, cameraId);
       });
     });
@@ -1442,7 +1441,7 @@ function openLight(lightId: string) {
     } catch (error) { toast(errorText(error), true); }
     finally { button.disabled = false; }
   });
-  $("#light-edit")?.addEventListener("click", () => { dialog.close(); openLightForm(light); });
+  $("#light-edit")?.addEventListener("click", () => openLightForm(light));
   $("#light-delete")?.addEventListener("click", () => { $("#light-delete-confirm").hidden = false; $("#light-delete-confirm-button").focus(); });
   $("#light-cancel-delete")?.addEventListener("click", () => { $("#light-delete-confirm").hidden = true; });
   $("#light-delete-confirm-button")?.addEventListener("click", async (event) => {
@@ -1712,7 +1711,7 @@ function openRemote(remoteId: string) {
     catch (error) { $("#remote-result").textContent = errorText(error); }
     finally { button.disabled = false; }
   });
-  $("#remote-edit")?.addEventListener("click", () => { dialog.close(); openRemoteForm(remote); });
+  $("#remote-edit")?.addEventListener("click", () => openRemoteForm(remote));
   $("#remote-delete")?.addEventListener("click", () => { $("#remote-delete-confirm").hidden = false; $("#remote-delete-confirm-button").focus(); });
   $("#remote-cancel-delete")?.addEventListener("click", () => { $("#remote-delete-confirm").hidden = true; });
   $("#remote-delete-confirm-button")?.addEventListener("click", async (event) => {
@@ -1815,7 +1814,7 @@ function openRule(ruleId: string) {
     ["Movimento persistente", rule.motion ? `${rule.motion.minDurationSeconds} s · ${Math.round(rule.motion.minChangedFraction * 100)}%` : "Não configurado"],
   ])}<div class="rule-actions">${actionPills(rule)}</div>${rule.motion ? `<div class="section-title"><h2>Região monitorada</h2></div><div class="media-stage"><img data-snapshot="${e(rule.cameraId)}" alt="Região configurada na câmera" hidden/><span class="region" style="left:${rule.motion.region.x * 100}%;top:${rule.motion.region.y * 100}%;width:${rule.motion.region.width * 100}%;height:${rule.motion.region.height * 100}%"></span></div><p class="notice">A região corresponde ao enquadramento configurado. Movimento na região não identifica postura nem risco médico.</p>` : ""}${editable ? `<div class="media-actions"><button id="rule-edit" class="primary">${icon("edit")} Editar regra</button><button id="rule-delete" class="danger quiet">${icon("trash")} Remover</button></div><div id="rule-delete-confirm" class="notice danger-zone" hidden><p>Remover a regra ${e(rule.name)}? O histórico de eventos já gravado permanece.</p><div class="inline-actions"><button id="rule-delete-confirm-button" class="danger">Confirmar remoção</button><button id="rule-cancel-delete" class="quiet">Cancelar</button></div></div>` : ""}<p id="rule-result" class="error" role="status"></p>`;
   void snapshots(dialogBody, modalController.signal, modalCleanups);
-  $("#rule-edit")?.addEventListener("click", () => { dialog.close(); openRuleForm(rule); });
+  $("#rule-edit")?.addEventListener("click", () => openRuleForm(rule));
   $("#rule-delete")?.addEventListener("click", () => { $("#rule-delete-confirm").hidden = false; $("#rule-delete-confirm-button").focus(); });
   $("#rule-cancel-delete")?.addEventListener("click", () => { $("#rule-delete-confirm").hidden = true; });
   $("#rule-delete-confirm-button")?.addEventListener("click", async (event) => {
@@ -2054,8 +2053,8 @@ function openPerson(personId: string) {
     ["Alertas de câmera", person.notifyCamera === false ? "Desligados" : "Ligados"],
     ["Alertas de localização", person.notifyLocation === false ? "Desligados" : "Ligados"],
   ])}<div class="media-actions"><button id="person-history" class="primary">${icon("map")} Ver histórico</button>${api.admin || self ? `<button id="person-edit">${icon("edit")} Editar pessoa</button>` : ""}</div><p class="muted">O envio de localização em segundo plano e os avisos de bateria são feitos pelo aplicativo Android.</p>`;
-  $("#person-history").onclick = () => { dialog.close(); void openHistory(person); };
-  $("#person-edit")?.addEventListener("click", () => { dialog.close(); openPersonForm(person); });
+  $("#person-history").onclick = () => void openHistory(person);
+  $("#person-edit")?.addEventListener("click", () => openPersonForm(person));
 }
 
 function openPersonForm(person: Person) {
@@ -2132,7 +2131,7 @@ function openPlace(placeId: string) {
   }).catch(() => {
     if (version === dialogVersion) $("#place-map").textContent = "Não foi possível carregar o mapa.";
   });
-  $("#place-edit").onclick = () => { dialog.close(); openPlaceForm(place); };
+  $("#place-edit").onclick = () => openPlaceForm(place);
   $("#place-delete").onclick = () => { $("#place-delete-confirm").hidden = false; $("#place-delete-confirm-button").focus(); };
   $("#place-cancel-delete").onclick = () => { $("#place-delete-confirm").hidden = true; };
   $("#place-delete-confirm-button").onclick = async (event) => {
@@ -2155,7 +2154,7 @@ function openPlaceForm(place?: Place) {
     radiusMeters: 100,
     enabled: true,
   };
-  openDetails(place ? `Editar ${place.name}` : "Adicionar área", "FAMÍLIA · ÁREA");
+  const version = openDetails(place ? `Editar ${place.name}` : "Adicionar área", "FAMÍLIA · ÁREA");
   dialog.classList.add("wide");
   dialogBody.innerHTML = `<form id="place-form" class="editor-form place-form"><section class="editor-section"><h3>Área</h3><label class="field-label" for="place-name">Nome</label><input id="place-name" name="name" required maxlength="100" value="${e(place?.name || "")}" placeholder="Casa, escola, trabalho…"><label class="field-label" for="place-radius">Raio <output id="place-radius-value">${Math.round(initial.radiusMeters)} m</output></label><input id="place-radius" name="radius" type="range" min="20" max="5000" step="10" value="${Math.round(initial.radiusMeters)}"><div class="place-coordinates"><label class="field-label" for="place-latitude">Latitude</label><input id="place-latitude" name="latitude" type="number" step="0.000001" value="${initial.latitude.toFixed(6)}"><label class="field-label" for="place-longitude">Longitude</label><input id="place-longitude" name="longitude" type="number" step="0.000001" value="${initial.longitude.toFixed(6)}"></div><p class="muted">Toque no mapa para escolher o centro. O raio é desenhado ao redor do ponto.</p><div id="place-picker" class="map place-picker" style="height:330px" aria-label="Escolher o centro da área"></div><label class="setting-row"><span><strong>Área ativa</strong><small>Desativada, não gera entrada nem saída.</small></span><input class="project-switch" type="checkbox" role="switch" name="enabled" ${place?.enabled !== false ? "checked" : ""}></label></section><p id="place-form-status" class="error" role="status"></p><div class="editor-footer"><button type="button" class="quiet" id="place-cancel">Cancelar</button><button type="submit" class="primary">${place ? "Salvar" : "Criar área"}</button></div></form>`;
   $("#place-cancel").onclick = () => dialog.close();
@@ -2163,6 +2162,7 @@ function openPlaceForm(place?: Place) {
   let latitude = initial.latitude, longitude = initial.longitude;
   let picker: ReturnType<typeof import("./lib/map").placePicker> | undefined;
   void import("./lib/map").then(({ placePicker }) => {
+    if (version !== dialogVersion) return;
     picker = placePicker(
       $("#place-picker"),
       { latitude, longitude, radiusMeters: initial.radiusMeters },
@@ -2175,7 +2175,8 @@ function openPlaceForm(place?: Place) {
     );
     modalCleanups.push(() => picker?.destroy());
   }).catch(() => {
-    $("#place-picker").textContent = "Não foi possível carregar o mapa. Preencha as coordenadas abaixo.";
+    const target = document.getElementById("place-picker");
+    if (version === dialogVersion && target) target.textContent = "Não foi possível carregar o mapa. Preencha as coordenadas abaixo.";
   });
   const radius = $<HTMLInputElement>("#place-radius");
   radius.addEventListener("input", () => {
@@ -2690,7 +2691,9 @@ function wireGlobal() {
   });
   $("#sidebar-logout").addEventListener("click", () => void logout());
   $("#detail-close").onclick = () => dialog.close();
-  dialog.addEventListener("close", closeDetails);
+  dialog.addEventListener("close", () => {
+    if (shouldClearDetails(dialog.open)) closeDetails();
+  });
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) {
       const rect = dialog.getBoundingClientRect();

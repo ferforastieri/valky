@@ -359,6 +359,12 @@ main {
   margin: auto;
   min-height: 70vh;
 }
+/* O foco vai para main só para leitores de tela ao trocar de rota; o retângulo
+   do navegador em volta da página inteira não é um controle. */
+main:focus,
+main:focus-visible {
+  outline: none;
+}
 .page-head {
   display: flex;
   justify-content: space-between;
@@ -1886,6 +1892,7 @@ dialog {
   .page-head h2 { font-size: 32px; }
   .segmented { display: flex; width: 100%; }
   .segmented button { flex: 1; justify-content: center; }
+  .favorites-section .section-title { flex-direction: column; align-items: flex-start; gap: 2px; }
   .favorites-grid, .settings-grid { grid-template-columns: 1fr; }
   .settings-grid .account-panel, .settings-grid .settings-users { grid-column: auto; }
   .camera-live-layout { gap: 14px; }
