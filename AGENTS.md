@@ -75,7 +75,7 @@ curl -k https://localhost:8443/health
 - `govulncheck` faz parte do CI: dependência com falha conhecida quebra o build.
 - `docs/*.md` é a fonte do site: criar ou renomear arquivo fora da lista de `sync-docs.mjs` muda a página de documentação.
 - O instalador preserva `VALKY_WEBRTC_HOSTS` e `VALKY_SETUP_TOKEN` no `.env`; não os sobrescreva.
-- O painel não tem edição completa de regras, PTZ, reconhecimento nem localização: isso é decisão de escopo, não bug.
+- O painel espelha as ações do aplicativo nos mesmos endpoints e permissões. Recursos que dependem do aparelho (GPS em segundo plano, FCM, widget, BLE e instalação de APK) continuam exclusivos do Android; o painel mostra o estado, sem botão falso.
 - A câmera usa uma única conexão RTSP por câmera (`camera-<id>-source`); snapshots e detecção leem o stream interno, nunca abrem outra sessão na câmera.
 
 ## Entrega

@@ -3,35 +3,36 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-const compiled = ts.transpileModule(readFileSync('viewer/lib/navigation.ts', 'utf8'), {
+const compiled = ts.transpileModule(readFileSync('viewer/lib/routes.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { navigation } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+const { visiblePages, dockPages, resolvePage } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 const none = { lights: false, camera: false, tv: false, location: false, notifications: false, alerts: false };
+const access = (features = none, viewRules = false) => ({ admin: false, features, viewRules });
 
-test('opening restricted links preserves overview and system even with no modules', () => {
+test('opening restricted links preserves overview and settings even with no modules', () => {
+  const member = access();
   for (const route of ['devices', 'family', 'events']) {
-    const result = navigation(route, none);
-    assert.equal(result.page, 'overview');
-    assert.equal(result.empty, true);
-    assert.deepEqual(Object.keys(result.visible).filter(key => result.visible[key]), ['overview', 'system']);
+    assert.equal(resolvePage(`#${route}`, member), 'overview');
+    assert.equal(visiblePages(member).includes(route), false);
   }
-  assert.equal(navigation('system', none).page, 'system');
+  assert.deepEqual(visiblePages(member), ['overview', 'profile', 'settings']);
+  assert.deepEqual(dockPages(member), ['overview', 'profile', 'settings']);
+  assert.equal(resolvePage('#settings', member), 'settings');
 });
 
 test('revocation, history and restored permissions follow the effective profile', () => {
   for (const [flag, route] of Object.entries({
     camera: 'devices', tv: 'devices', lights: 'devices', location: 'family', notifications: 'events',
   })) {
-    const enabled = { ...none, [flag]: true };
-    const open = navigation(route, enabled);
-    assert.equal(open.page, route);
-    assert.equal(open.empty, false);
-    const revoked = navigation(open.page, none);
-    assert.equal(revoked.page, 'overview');
-    assert.equal(navigation(route, none).visible[route], false);
-    const restored = navigation(revoked.page, enabled);
-    assert.equal(restored.page, 'overview');
-    assert.equal(restored.visible[route], true);
+    const enabled = access({ ...none, [flag]: true });
+    assert.equal(resolvePage(`#${route}`, enabled), route);
+    assert.equal(visiblePages(enabled).includes(route), true);
+    const revoked = access();
+    assert.equal(resolvePage(`#${route}`, revoked), 'overview');
+    assert.equal(visiblePages(revoked).includes(route), false);
+    // Ao restaurar, a rota revogada continua na visão geral: nada salta sozinho.
+    assert.equal(resolvePage('#overview', enabled), 'overview');
+    assert.equal(visiblePages(enabled).includes(route), true);
   }
 });

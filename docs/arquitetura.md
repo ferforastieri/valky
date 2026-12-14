@@ -10,8 +10,8 @@ Como o Valky funciona por dentro: componentes, fluxos, volumes, dados e onde fic
 | MediaMTX 1.15.4 | Servidor de mídia interno. Puxa o RTSP da câmera, publica o stream normalizado, negocia WHEP/WebRTC e grava o buffer rolante. API em `:9997`, RTSP em `:8554`, WebRTC/WHEP em `:8889` e reprodução em `:9996`, todos internos. |
 | FFmpeg | Roda dentro do MediaMTX (transcodificação do áudio para Opus e perfil de navegador) e dentro da imagem do backend (snapshots). |
 | Detectores | Eventos ONVIF da câmera, movimento visual (quadro inteiro e região) e áudio contínuo com o Zipformer int8 do sherpa-onnx (`2024-04-15`), incluído na imagem. |
-| App Android | Cliente principal: câmeras, regras, eventos, luzes, TVs, localização, widgets, notificações e alarmes. |
-| Painel web | Consulta servida pelo backend em `/app/`: câmeras, últimos 200 eventos, família, áreas, regras e informações do servidor. |
+| App Android | Cliente Android e web: as mesmas telas, ações, endpoints e permissões do painel; o Android acrescenta GPS em segundo plano, FCM, widgets, BLE e instalação do APK. |
+| Painel web | Cliente web completo em `/app/`: mesmas telas, ações, endpoints e permissões do app (visão geral, câmeras, luzes, TV, eventos, família, regras, perfil, configurações e administração). GPS em segundo plano, FCM, widget, BLE e instalação do APK continuam no Android. |
 
 ## Fluxo de uma detecção até o alerta
 

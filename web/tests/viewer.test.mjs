@@ -6,8 +6,11 @@ import { resolve } from 'node:path';
 const output = resolve('dist-viewer');
 const html = readFileSync(resolve(output, 'index.html'), 'utf8');
 test('painel tem build separado da landing e assets servidos pelo backend', () => {
-  assert.match(html, /Valky · Consulta/);
+  assert.match(html, /Valky · Painel/);
   assert.match(html, /noindex/);
+  assert.match(html, /id="mobile-dock"/);
+  assert.match(html, /id="desktop-nav"/);
+  assert.doesNotMatch(html, /somente consulta/i);
   assert.doesNotMatch(readFileSync('dist/index.html', 'utf8'), /id="login-form"/);
   const assets = [...html.matchAll(/(?:src|href)="(\/app\/[^"#?]+)"/g)];
   assert.ok(assets.length > 2);
