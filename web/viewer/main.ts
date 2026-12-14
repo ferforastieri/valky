@@ -43,6 +43,7 @@ import {
 } from "./lib/routes";
 import type { Access, Page } from "./lib/routes";
 import { shouldClearDetails } from "./lib/dialog";
+import { dayInterval, hourInterval } from "./lib/camera-stats";
 import { live } from "./lib/live";
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -1286,26 +1287,20 @@ async function openCameraStats(cameraId: string) {
     const maxHour = Math.max(1, ...stats.byHour);
     dialogBody.innerHTML = `<p class="muted">Últimos ${stats.days} dias</p><div class="stats stats-compact"><div class="stat"><div class="stat-label">Eventos</div><div class="stat-value">${stats.total}</div></div><div class="stat"><div class="stat-label">Não lidos</div><div class="stat-value">${stats.unread}</div></div><div class="stat"><div class="stat-label">Confiança média</div><div class="stat-value">${Math.round(stats.averageConfidence * 100)}%</div></div><div class="stat"><div class="stat-label">Com clipe</div><div class="stat-value">${stats.withClip}</div></div></div>
       ${stats.byType.length ? `<div class="section-title"><h2>Por tipo</h2></div><div class="panel panel-pad">${stats.byType.map((item) => `<div class="stat-line"><span>${e(labels[item.type] || item.type)}</span><strong>${item.count}</strong></div>`).join("")}</div>` : ""}
-      ${stats.byDay.length ? `<div class="section-title"><h2>Por dia</h2></div><div class="chart mini">${stats.byDay.map((item) => `<button class="bar" data-day="${e(item.date)}" style="height:${Math.max(4, (item.count / maxDay) * 100)}%" title="${e(item.date)}: ${item.count}" aria-label="${e(item.date)}: ${item.count} eventos"></button>`).join("")}</div>` : ""}
-      ${stats.byHour.length ? `<div class="section-title"><h2>Por hora (UTC)</h2></div><div class="chart mini">${stats.byHour.map((count, hour) => `<button class="bar" data-hour="${hour}" style="height:${Math.max(4, (count / maxHour) * 100)}%" title="${String(hour).padStart(2, "0")}:00: ${count}" aria-label="${String(hour).padStart(2, "0")}: ${count} eventos"></button>`).join("")}</div>` : ""}
+      ${stats.byDay.length ? `<div class="section-title"><h2>Por dia</h2></div><div class="chart mini">${stats.byDay.map((item) => `<button class="bar" data-day="${e(item.date)}" data-count="${item.count}" style="height:${Math.max(4, (item.count / maxDay) * 100)}%" title="${e(item.date)}: ${item.count}" aria-label="${e(item.date)}: ${item.count} eventos"></button>`).join("")}</div>` : ""}
+      ${stats.byHour.length ? `<div class="section-title"><h2>Por hora (UTC)</h2></div><div class="chart mini">${stats.byHour.map((count, hour) => `<button class="bar" data-hour="${hour}" data-count="${count}" style="height:${Math.max(4, (count / maxHour) * 100)}%" title="${String(hour).padStart(2, "0")}:00: ${count}" aria-label="${String(hour).padStart(2, "0")}: ${count} eventos"></button>`).join("")}</div>` : ""}
       ${stats.lastEventAt ? `<p class="muted">Último evento: ${e(date(stats.lastEventAt))}</p>` : `<p class="muted">Nenhum evento no período.</p>`}`;
     dialogBody.querySelectorAll<HTMLElement>("[data-day]").forEach((button) => {
       button.addEventListener("click", () => {
-        const value = button.dataset.day || "";
-        const start = new Date(`${value}T00:00:00Z`);
-        if (Number.isNaN(start.getTime())) return;
-        const end = new Date(start.getTime() + 86_400_000);
-        const bucket = { start: start.toISOString(), end: end.toISOString(), count: 0 };
+        const bucket = dayInterval(button.dataset.day || "", Number(button.dataset.count || 0));
+        if (!bucket) return;
         void openInterval(bucket, cameraId);
       });
     });
     dialogBody.querySelectorAll<HTMLElement>("[data-hour]").forEach((button) => {
       button.addEventListener("click", () => {
         const hour = Number(button.dataset.hour);
-        const now = new Date();
-        const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour));
-        const end = new Date(start.getTime() + 3_600_000);
-        void openInterval({ start: start.toISOString(), end: end.toISOString(), count: 0 }, cameraId);
+        void openInterval(hourInterval(hour, Number(button.dataset.count || 0)), cameraId);
       });
     });
   } catch (error) {
