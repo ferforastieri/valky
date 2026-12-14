@@ -166,7 +166,7 @@ jobs:
           for attempt in $(seq 1 45); do
             if curl -kfsS https://127.0.0.1:18443/health | grep -q '"status":"ok"'; then
               curl -kfsS https://127.0.0.1:18443/app/ -o /tmp/valky-viewer.html
-              grep -q 'Valky · Consulta' /tmp/valky-viewer.html
+              grep -q 'Valky · Painel' /tmp/valky-viewer.html
               docker stop valky-ci
               exit 0
             fi
