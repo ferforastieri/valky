@@ -101,7 +101,7 @@ paths:
         '200': {description: Account permissions (admin, viewRules, editRules), username and credentialsConfigured; browser cookie renewed during use}
         '401': {description: Invalid or expired session}
     delete:
-      summary: Revoke the current read-only browser session
+      summary: Revoke the current browser session
       responses:
         '204': {description: Session revoked}
         '401': {description: Invalid or expired session}
@@ -661,7 +661,7 @@ components:
       type: apiKey
       in: cookie
       name: __Host-valky-viewer
-      description: Secure HttpOnly SameSite=Strict cookie; requires X-Valky-Viewer 1 for cookie-authenticated calls. The browser can consult data, negotiate WHEP and control registered lights and remote controls, but cannot register or configure devices.
+      description: Secure HttpOnly SameSite=Strict cookie; requires X-Valky-Viewer 1 for cookie-authenticated calls. The browser uses the same endpoints as the paired app and is authorized by the account (administrator, rule permissions and feature keys), including device setup, PTZ, events, family and settings.
     bearerAuth: {type: http, scheme: bearer}
   parameters:
     webrtcProfile:

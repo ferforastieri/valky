@@ -341,10 +341,14 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if viewer {
-			if !(viewerRequestAllowed(r) || browserAccountRequestAllowed(r) || (admin && browserAdminRequestAllowed(r))) || (cookieAuth && !ViewerRequestSafe(r)) {
+			// A sessão do painel usa os mesmos endpoints e as mesmas regras do
+			// aplicativo. Aqui só resta a proteção CSRF específica do cookie;
+			// a autorização continua nos middlewares de admin/regras e nas
+			// chaves de recursos de cada conta.
+			if cookieAuth && !ViewerRequestSafe(r) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusForbidden)
-				json.NewEncoder(w).Encode(map[string]any{"success": false, "message": "Acesso de consulta inválido ou operação não permitida."})
+				json.NewEncoder(w).Encode(map[string]any{"success": false, "message": "Sessão do painel inválida ou requisição não permitida."})
 				return
 			}
 			if cookieAuth && !(r.Method == "DELETE" && r.URL.Path == "/viewer-session") {
