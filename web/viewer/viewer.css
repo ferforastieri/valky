@@ -1866,9 +1866,12 @@ dialog {
 }
 @media (max-width: 760px) {
   .sidebar { display: none !important; }
-  .topbar { padding: 18px 18px 0; align-items: center; }
-  .topbar-title h1 { font-size: 25px; }
-  .topbar-title .eyebrow { font-size: 9px; margin-bottom: 2px; }
+  /* No celular, o topo é o do app: só o título da tela, sem hero de três colunas. */
+  .topbar { padding: 16px 18px 0; align-items: center; }
+  .topbar-title { min-width: 0; }
+  .topbar-title h1 { font-size: 22px; font-weight: 600; letter-spacing: -.03em; overflow-wrap: anywhere; }
+  .topbar-title .eyebrow { display: none; }
+  .page-head { display: none; }
   .mobile-dock { position: fixed; z-index: 2200; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; justify-content: space-evenly; gap: 2px; width: calc(100% - 16px); max-width: 400px; padding: 6px 7px; border: 1px solid color-mix(in srgb, var(--line) 88%, transparent); border-radius: 30px; background: color-mix(in srgb, var(--surface) 90%, transparent); box-shadow: 0 18px 45px rgba(20,18,28,.18), inset 0 1px 0 color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(22px) saturate(145%); }
   .mobile-dock a { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 44px; flex: 1; max-width: 54px; border-radius: 50%; color: var(--muted); }
   .mobile-dock a[aria-current="page"] { color: var(--signal); background: var(--soft); }

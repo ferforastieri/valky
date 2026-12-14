@@ -6,7 +6,7 @@ import ts from 'typescript';
 const compiled = ts.transpileModule(readFileSync('viewer/lib/api.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { API, rulePayload } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+const { API, cameraPayload, defaultAlertPresentation, rulePayload } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
 function captured() {
   const calls = [];
@@ -40,9 +40,11 @@ test('o painel usa os mesmos paths, verbos e payloads do aplicativo', async () =
     assert.equal(calls[0].url, '/api/v1/cameras');
     assert.equal(calls[0].options.method, 'POST');
     assert.equal(calls[0].options.headers['X-Valky-Viewer'], '1');
-    assert.deepEqual(calls[0].body, { name: 'Sala', host: '192.168.0.20', username: 'u', password: 'p' });
+    assert.deepEqual(calls[0].body, { name: 'Sala', host: '192.168.0.20', username: 'u', password: 'p', alerts: defaultAlertPresentation });
+    assert.equal('rtspUri' in calls[0].body, false);
     assert.equal(calls[1].url, '/api/v1/cameras/c%201');
     assert.equal(calls[1].options.method, 'PUT');
+    assert.deepEqual(calls[1].body.alerts, defaultAlertPresentation);
     assert.equal(calls[2].url, '/api/v1/lights/l%201/state');
     assert.equal(calls[2].options.method, 'PUT');
     assert.deepEqual(calls[2].body, { power: true, brightness: 50 });
@@ -64,6 +66,16 @@ test('o painel usa os mesmos paths, verbos e payloads do aplicativo', async () =
     assert.deepEqual(calls[11].body, { serviceAccountBase64: 'eyJ4IjoxfQ==' });
     assert.equal(calls[12].url, '/api/v1/system/update');
   } finally { restore(); }
+});
+
+test('payload de câmera espelha CreateCameraRequest, sem rtspUri', () => {
+  const alerts = { ...defaultAlertPresentation, alarmSound: 'ringtone', vibrate: false };
+  const create = cameraPayload({ name: 'Sala', host: '192.168.0.20', username: 'u', password: 'p' });
+  assert.deepEqual(create.alerts, defaultAlertPresentation);
+  assert.equal('rtspUri' in create, false);
+  const update = cameraPayload({ name: 'Sala', host: '192.168.0.21', username: '', password: '', alerts });
+  assert.equal(update.alerts, alerts);
+  assert.equal('rtspUri' in update, false);
 });
 
 test('payload de regra não inventa campos que o aplicativo não envia', () => {

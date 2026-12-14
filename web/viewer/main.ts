@@ -443,10 +443,24 @@ async function refresh(force = false) {
         failures.push("permissões");
       }
     }
+    // O gate de recursos vem antes de qualquer leitura: um membro não chega a
+    // carregar câmeras, luzes, controles, eventos ou família de módulo
+    // desabilitado. Se a consulta falhar na primeira carga, vale o padrão do
+    // app (tudo ligado) e a tela carrega mesmo assim.
+    let featuresResolved = false;
+    try {
+      const nextFeatures = await api.features();
+      if (connection !== alive) return;
+      features = nextFeatures;
+      featuresResolved = true;
+    } catch (error) {
+      if (connection !== alive) return;
+      if (error instanceof Error && /Sessão expirada/.test(error.message)) return;
+      failures.push("configurações");
+    }
+    if (!featuresResolved && !hasLoaded) features = featureDefaults;
     const a = access();
-    const jobs: [string, Promise<unknown>][] = [
-      ["configurações", api.features()],
-    ];
+    const jobs: [string, Promise<unknown>][] = [];
     if (Date.now() - lastUpdateCheck > 15 * 60_000) {
       lastUpdateCheck = Date.now();
       jobs.push(["atualização", api.updateInfo()]);
@@ -482,8 +496,7 @@ async function refresh(force = false) {
         return;
       }
       const value = result.value;
-      if (name === "configurações") features = value as FeatureSettings;
-      else if (name === "atualização") updateInfo = value as Update;
+      if (name === "atualização") updateInfo = value as Update;
       else if (name === "câmeras") cameras = (value as Camera[]).sort(compareNames);
       else if (name === "luzes") lights = (value as LightDevice[]).sort(compareNames);
       else if (name === "controles") remotes = (value as Remote[]).sort(compareNames);
@@ -612,9 +625,8 @@ function enter() {
   $("#login").hidden = true;
   $("#application").hidden = false;
   hasLoaded = false;
-  page = resolvePage(location.hash, access());
-  if (location.hash !== `#${page}`) history.replaceState(null, "", `#${page}`);
-  render();
+  // Nada de tela nem leitura antes do gate de recursos: o primeiro render
+  // acontece quando /settings/features responde (ou no fallback do app).
   main.innerHTML = loading("Carregando sua casa…");
   if (refreshTimer) clearInterval(refreshTimer);
   refreshTimer = setInterval(() => void refresh(), 30_000);
@@ -769,7 +781,7 @@ async function snapshots(root: HTMLElement, signal: AbortSignal, cleanups: (() =
 }
 
 async function refreshChart() {
-  if (!api.token || (page !== "overview" && page !== "events")) return;
+  if (!api.token || !access().features.notifications || (page !== "overview" && page !== "events")) return;
   const request = ++chartRequest;
   const target = document.getElementById("activity-chart");
   if (!target) return;
@@ -965,7 +977,7 @@ function openCameraForm(camera?: Camera) {
   dialog.classList.add("wide");
   dialogBody.innerHTML = `<form id="camera-form" class="editor-form">
     <section class="editor-section"><h3>Identificação</h3><label class="field-label" for="camera-name">Nome da câmera</label><input id="camera-name" name="name" required maxlength="100" value="${e(camera?.name || "")}" autocomplete="off"><label class="field-label" for="camera-icon">Ambiente</label><select id="camera-icon" name="icon">${cameraIconOptions(camera?.icon)}</select></section>
-    <section class="editor-section"><h3>Rede e acesso</h3><label class="field-label" for="camera-host">IP ou hostname</label><input id="camera-host" name="host" required value="${e(camera?.host || "")}" autocomplete="off" placeholder="192.168.0.20"><label class="field-label" for="camera-port">Porta ONVIF</label><input id="camera-port" name="port" type="number" min="1" max="65535" value="${camera?.port || 2020}"><label class="field-label" for="camera-user">Conta da câmera</label><input id="camera-user" name="username" value="${e(camera ? "" : "")}" autocomplete="username" ${camera ? "" : "required"}><label class="field-label" for="camera-password">Senha da câmera</label><input id="camera-password" name="password" type="password" autocomplete="new-password" ${camera ? "" : "required"}><p class="muted">${camera ? "Deixe usuário e senha em branco para manter as credenciais atuais." : "A senha fica criptografada no servidor e nunca volta para o navegador."}</p><label class="field-label" for="camera-rtsp">RTSP próprio (opcional)</label><input id="camera-rtsp" name="rtspUri" value="${e(camera?.capabilities ? "" : "")}" placeholder="rtsp://..."><p class="muted">Sem RTSP próprio, o Valky usa o perfil principal do ONVIF e, para Tapo, a stream principal.</p></section>
+    <section class="editor-section"><h3>Rede e acesso</h3><label class="field-label" for="camera-host">IP ou hostname</label><input id="camera-host" name="host" required value="${e(camera?.host || "")}" autocomplete="off" placeholder="192.168.0.20"><label class="field-label" for="camera-port">Porta ONVIF</label><input id="camera-port" name="port" type="number" min="1" max="65535" value="${camera?.port || 2020}"><label class="field-label" for="camera-user">Conta da câmera</label><input id="camera-user" name="username" value="${e(camera ? "" : "")}" autocomplete="username" ${camera ? "" : "required"}><label class="field-label" for="camera-password">Senha da câmera</label><input id="camera-password" name="password" type="password" autocomplete="new-password" ${camera ? "" : "required"}><p class="muted">${camera ? "Deixe usuário e senha em branco para manter as credenciais atuais." : "O endereço RTSP principal é configurado automaticamente. A senha fica criptografada no servidor e nunca volta para o navegador."}</p></section>
     <p id="camera-form-status" class="error" role="status"></p>
     <div class="editor-footer"><button type="button" class="quiet" id="camera-cancel">Cancelar</button><button type="submit" class="primary">${camera ? "Salvar alterações" : "Salvar e validar"}</button></div>
   </form>`;
@@ -984,7 +996,7 @@ function openCameraForm(camera?: Camera) {
       port: Number(data.get("port")) || 2020,
       username: String(data.get("username") || "").trim(),
       password: String(data.get("password") || ""),
-      rtspUri: String(data.get("rtspUri") || "").trim(),
+      alerts: camera?.alerts ?? defaultAlertPresentation,
     };
     try {
       if (camera) await api.updateCamera(camera.id, input);
@@ -1103,6 +1115,8 @@ async function openCamera(cameraId: string) {
       button.setAttribute("aria-pressed", String(next));
       button.innerHTML = `${icon("star")} ${next ? "Favorita" : "Favoritar"}`;
       toast(next ? "Câmera adicionada aos favoritos." : "Câmera removida dos favoritos.");
+      signature = "";
+      void refresh(true);
     } catch (error) {
       toast(errorText(error), true);
     } finally {
@@ -1423,6 +1437,8 @@ function openLight(lightId: string) {
       button.innerHTML = icon("star");
       toast(next ? "Lâmpada adicionada aos favoritos." : "Lâmpada removida dos favoritos.");
       render();
+      signature = "";
+      void refresh(true);
     } catch (error) { toast(errorText(error), true); }
     finally { button.disabled = false; }
   });
@@ -1720,6 +1736,8 @@ function openRemote(remoteId: string) {
       button.setAttribute("aria-pressed", String(next));
       toast(next ? "Controle adicionado aos favoritos." : "Controle removido dos favoritos.");
       render();
+      signature = "";
+      void refresh(true);
     } catch (error) { toast(errorText(error), true); }
     finally { button.disabled = false; }
   });
@@ -2692,6 +2710,7 @@ function wireGlobal() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) void refresh();
   });
+  window.addEventListener("focus", () => void refresh());
   window.addEventListener("pagehide", () => {
     disposeView();
     closeDetails();

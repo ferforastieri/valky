@@ -21,8 +21,10 @@ export interface Camera {
   startupPresetToken?: string;
   favorite: boolean;
   capabilities: Capabilities;
+  alerts?: AlertPresentation;
 }
 
+/** Mesmo CreateCameraRequest do app: sem rtspUri e sempre com alerts. */
 export interface CameraInput {
   name: string;
   icon?: string;
@@ -30,7 +32,7 @@ export interface CameraInput {
   port?: number;
   username: string;
   password: string;
-  rtspUri?: string;
+  alerts?: AlertPresentation;
 }
 
 export interface CameraOperation {
@@ -527,10 +529,10 @@ export class API {
   }
 
   createCamera(input: CameraInput) {
-    return this.mutate<CameraOperation>("/cameras", "POST", input);
+    return this.mutate<CameraOperation>("/cameras", "POST", cameraPayload(input));
   }
   updateCamera(id: string, input: CameraInput) {
-    return this.mutate<Camera>(`/cameras/${key(id)}`, "PUT", input);
+    return this.mutate<Camera>(`/cameras/${key(id)}`, "PUT", cameraPayload(input));
   }
   deleteCamera(id: string) {
     return this.mutate<void>(`/cameras/${key(id)}`, "DELETE");
@@ -742,6 +744,18 @@ export class API {
   pairingSession() {
     return this.mutate<{ id: string; code: string; expiresAt: string }>("/pairing-sessions", "POST");
   }
+}
+
+export function cameraPayload(input: CameraInput) {
+  return {
+    name: input.name,
+    icon: input.icon,
+    host: input.host,
+    port: input.port,
+    username: input.username,
+    password: input.password,
+    alerts: input.alerts ?? defaultAlertPresentation,
+  };
 }
 
 export function rulePayload(rule: Rule, includeRecipients = false) {
