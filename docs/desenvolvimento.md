@@ -103,7 +103,7 @@ As imagens saem em `mobile/app/build/screenshots/` e as usadas pela landing são
 
 ### Adicionar um texto no painel
 
-Edite `web/viewer/` (textos em português; `viewer.css` se houver estilo novo), rode `pnpm build:viewer` e confira em `/app/`. Lembre que o painel tem escopo de consulta: edição completa de regras, PTZ, reconhecimento e localização ficam no Android.
+Edite `web/viewer/` (textos em português; `viewer.css` se houver estilo novo), rode `pnpm build:viewer` e confira em `/app/`. O painel usa os mesmos endpoints do aplicativo e as mesmas permissões da conta; mantenha os dois clientes em paridade e preserve a base `/app/`.
 
 ## Entrega
 

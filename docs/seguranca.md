@@ -28,9 +28,10 @@ A credencial é revalidada a cada requisição: o backend resolve o token opaco 
 - **Administrador (`admin`):** gerencia usuários e convites, cadastra, altera e remove câmeras, controles remotos (incluindo pareamento), configuração de push, retenção e alertas de localização. Também é exigido para configurar e controlar a configuração das lâmpadas.
 - **`viewRules`:** visualiza regras.
 - **`editRules`:** cria, edita e remove regras e destinatários; implica visualizar. Administradores têm ambas; novos membros começam sem acesso às regras.
-- Membros comuns compartilham consulta de câmeras, eventos, mapa, PTZ, áreas e comandos de TVs e lâmpadas no Android. Localização usa o dono do dispositivo autenticado: `POST /me/location` não aceita escolher outro usuário.
+- Membros comuns compartilham câmeras, eventos, mapa, PTZ, áreas, regras permitidas e comandos de TVs e lâmpadas no Android e no painel. A sessão do navegador atravessa os mesmos endpoints e as mesmas verificações por rota do aplicativo; não existe uma lista separada de operações de consulta. Localização usa o dono do dispositivo autenticado: `POST /me/location` não aceita escolher outro usuário.
 - A interface não concede permissões: cada requisição é resolvida no servidor. Campos como `isAdmin` no corpo e cabeçalhos enviados pelo cliente não concedem acesso, e uma mudança de papel vale a partir das próximas requisições.
-- O último administrador ativo não pode ser removido, desativado ou rebaixado. Promover alguém por uma sessão de navegador exige, além do papel de administrador, a senha de quem está operando (`actorPassword` em `PUT /admin/users/{id}`); sem isso, um cookie de consulta roubado poderia criar um convite, parear um dispositivo novo e promovê-lo sem nunca conhecer a senha. Token de dispositivo e edições que mantêm o papel atual não pedem a senha.
+- O último administrador ativo não pode ser removido, desativado ou rebaixado. Promover alguém por uma sessão de navegador exige, além do papel de administrador, a senha de quem está operando (`actorPassword` em `PUT /admin/users/{id}`); sem isso, um cookie de sessão roubado poderia criar um convite, parear um dispositivo novo e promovê-lo sem nunca conhecer a senha. Token de dispositivo e edições que mantêm o papel atual não pedem a senha.
+- O cookie do painel exige `X-Valky-Viewer: 1`, rejeita `Sec-Fetch-Site: cross-site` e confere a origem quando o acesso passa por um proxy privado. O token do cookie é HttpOnly e nunca chega ao JavaScript.
 
 ## Cifra em repouso
 

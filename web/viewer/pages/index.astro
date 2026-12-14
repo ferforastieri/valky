@@ -1,12 +1,7 @@
 ---
 import '@fontsource-variable/inter';
 import '../viewer.css';
-import { LayoutDashboard, LayoutGrid, Bell, MapPin, Server, SunMoon, LogOut, ShieldCheck, ArrowRight, X } from '@lucide/astro';
-// A visão geral saiu da lista: quem leva para lá é a marca, no meio da barra.
-const links = [
-  ['devices','Dispositivos',LayoutGrid],['events','Eventos',Bell],
-  ['family','Família',MapPin],['system','Sistema',Server],
-] as const;
+import { ShieldCheck, ArrowRight, X, SunMoon, LogOut } from '@lucide/astro';
 ---
 <!doctype html>
 <html lang="pt-BR" data-theme="auto">
@@ -14,38 +9,47 @@ const links = [
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" /><meta name="color-scheme" content="light dark" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>Valky · Consulta</title><link rel="icon" href="/app/valky-mark.png?v=9" type="image/png" />
+  <title>Valky · Painel</title><link rel="icon" href="/app/valky-mark.png?v=10" type="image/png" />
 </head>
 <body>
   <a class="skip-link" href="#main">Pular para o conteúdo</a>
   <section id="login" class="login-shell">
-    <div class="login-story"><a class="brand" href="/app/"><img src="/app/valky-mark.png?v=9" alt="" /><span>Valky</span></a>
-      <div><span class="eyebrow">PERTO, MESMO À DISTÂNCIA</span><h1>Um olhar<br />sobre a sua casa.</h1><p>Câmeras, acontecimentos e a família.<br />Tudo reunido, no seu próprio servidor.</p></div>
+    <div class="login-story"><a class="brand" href="/app/"><img src="/app/valky-mark.png?v=10" alt="" /><span>Valky</span></a>
+      <div><span class="eyebrow">PERTO, MESMO À DISTÂNCIA</span><h1>Sua casa inteira,<br />em qualquer tela.</h1><p>Câmeras, luzes, TV, eventos e família.<br />As mesmas ações do app, no seu próprio servidor.</p></div>
       <div class="login-note"><ShieldCheck size={19} /><span>Seus dados continuam em casa.</span></div>
     </div>
     <div class="login-panel"><form id="login-form" class="login-card">
-      <h2>Bem-vindo de volta.</h2><p class="muted">Entre com a senha da casa para acompanhar o Valky.</p>
+      <h2>Bem-vindo de volta.</h2><p class="muted">Entre com a conta da casa. O painel usa as mesmas permissões do aplicativo.</p>
       <label for="username">Usuário</label><input id="username" name="username" autocomplete="username" required /><label for="password">Sua senha</label><input id="password" name="password" type="password" autocomplete="current-password" required />
       <p id="login-error" class="error" role="alert" hidden></p>
       <button class="primary" type="submit" id="login-submit">Acessar painel <ArrowRight size={18}/></button>
-      <p class="login-foot">Administradores podem gerenciar usuários e destinatários de alertas no painel. Sua sessão permanece ativa neste navegador e é renovada durante o uso.</p>
+      <p class="login-foot">Sessão por cookie seguro, renovada durante o uso. Administradores gerenciam pessoas, regras, mídia e notificações no painel; cada membro vê apenas os módulos liberados.</p>
     </form></div>
   </section>
   <div id="application" class="app-shell" hidden>
-    <aside class="sidebar"><a href="#overview" class="brand" data-page="overview" aria-label="Visão geral" title="Visão geral"><img src="/app/valky-mark.png?v=9" alt="" /></a>
-      <nav aria-label="Navegação principal">{links.map(([id,label,Icon]) => <a href={`#${id}`} data-page={id} aria-label={label} title={label}><Icon size={20}/><span>{label}</span><span class="nav-count" id={`count-${id}`}></span></a>)}</nav>
+    <aside class="sidebar">
+      <div class="sidebar-head"><a href="#overview" class="brand" data-page="overview" aria-label="Visão geral"><img src="/app/valky-mark.png?v=10" alt="" /><span>Valky</span></a><span class="sidebar-caption">SUA CASA</span></div>
+      <nav id="desktop-nav" aria-label="Navegação principal"></nav>
       <div class="sidebar-actions">
-        <button id="theme" class="quiet" aria-label="Alternar tema" title="Alternar tema"><SunMoon size={19}/><span>Tema</span></button>
-        <button id="logout" class="quiet" aria-label="Sair" title="Sair"><LogOut size={19}/><span>Sair</span></button>
+        <button id="sidebar-theme" class="quiet" aria-label="Alternar tema" title="Alternar tema"><SunMoon size={19}/><span>Tema</span></button>
+        <button id="sidebar-logout" class="quiet" aria-label="Sair" title="Sair"><LogOut size={19}/><span>Sair</span></button>
+        <div class="account-chip"><span class="avatar small">V</span><div><strong id="account-label">Sessão do painel</strong><small id="account-role"></small></div></div>
       </div>
     </aside>
     <div class="workspace">
-    <p id="global-error" class="banner error" role="alert" hidden></p>
-    <main id="main" tabindex="-1"><div class="loading"><span class="spinner"></span>Carregando sua casa…</div></main>
+      <header class="topbar">
+        <div class="topbar-title"><span class="eyebrow" id="top-eyebrow">SUA CASA</span><h1 id="top-title">Visão geral</h1></div>
+        <div class="topbar-actions"><span id="admin-chip" class="admin-chip" hidden>Admin</span><button id="top-notifications" class="icon-button notification-button" aria-label="Eventos" title="Eventos"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="top-unread" class="nav-badge" hidden></span></button></div>
+      </header>
+      <p id="global-error" class="banner error" role="alert" hidden></p>
+      <main id="main" tabindex="-1"><div class="loading"><span class="spinner"></span>Carregando sua casa…</div></main>
     </div>
+    <nav id="mobile-dock" class="mobile-dock" aria-label="Navegação principal"></nav>
   </div>
+  <div id="update-toast" class="update-toast update-banner" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="viewer-toast" role="status" aria-live="polite" hidden></div>
   <dialog id="detail"><div class="dialog-head"><div><span class="eyebrow" id="detail-kicker">DETALHES</span><h2 id="detail-title"></h2></div><button class="icon-button" id="detail-close" aria-label="Fechar detalhes"><X size={22}/></button></div><div id="detail-body"></div></dialog>
-  <noscript><p class="banner">Ative o JavaScript para consultar o Valky.</p></noscript>
+  <noscript><p class="banner">Ative o JavaScript para usar o painel do Valky.</p></noscript>
   <script>import '../main';</script>
 </body>
 </html>

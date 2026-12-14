@@ -25,7 +25,7 @@ O processamento fica no servidor: detecção, regras, mídia e notificações na
 - Detecção de pessoas, movimento em região e sons residenciais, com regras, confirmações, horário e cooldown.
 - Iluminação Tuya controlada na rede local (cor, branco e brilho) e controle remoto de TVs pela mesma sessão.
 - Localização da família com mapa, histórico e alertas de entrada e saída de áreas.
-- Notificações e alarmes nativos no Android, widgets na tela inicial e painel web em `/app/` para consultar a casa.
+- Notificações e alarmes nativos no Android, widgets na tela inicial e painel web em `/app/` com as mesmas telas e ações do aplicativo.
 
 ## Como funciona
 

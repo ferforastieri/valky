@@ -76,6 +76,53 @@ export function familyMap(
   };
 }
 
+/** Mapa de escolha de uma área: um toque define centro e o raio é desenhado. */
+export function placePicker(
+  element: HTMLElement,
+  initial: { latitude: number; longitude: number; radiusMeters: number } | null,
+  onChange: (latitude: number, longitude: number) => void,
+) {
+  const start: L.LatLngTuple = initial
+    ? [initial.latitude, initial.longitude]
+    : [-23.5505, -46.6333];
+  const map = L.map(element, { zoomAnimation: false }).setView(start, initial ? 16 : 12);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution:
+      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
+  }).addTo(map);
+  let marker: L.Marker | undefined;
+  let circle: L.Circle | undefined;
+  const paint = (latitude: number, longitude: number, radius: number) => {
+    marker?.remove();
+    circle?.remove();
+    marker = L.marker([latitude, longitude]).addTo(map);
+    circle = L.circle([latitude, longitude], {
+      radius,
+      color: "#a32fe0",
+      fillOpacity: 0.12,
+      weight: 2,
+    }).addTo(map);
+  };
+  if (initial) paint(initial.latitude, initial.longitude, initial.radiusMeters);
+  map.on("click", (event: L.LeafletMouseEvent) => {
+    paint(event.latlng.lat, event.latlng.lng, circle?.getRadius() || 100);
+    onChange(event.latlng.lat, event.latlng.lng);
+  });
+  const observer = new ResizeObserver(() => map.invalidateSize());
+  observer.observe(element);
+  return {
+    set(latitude: number, longitude: number, radius: number) {
+      paint(latitude, longitude, radius);
+      map.setView([latitude, longitude], 16, { animate: false });
+    },
+    destroy() {
+      observer.disconnect();
+      map.remove();
+    },
+  };
+}
+
 export function historyMap(
   element: HTMLElement,
   onSelect: (index: number) => void,
