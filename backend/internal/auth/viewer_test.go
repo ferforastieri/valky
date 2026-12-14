@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func TestViewerLoginIsIsolatedAndReadOnly(t *testing.T) {
+func TestViewerLoginIsIsolatedAndUsesAppOperations(t *testing.T) {
 	db, err := store.Open(t.TempDir() + "/viewer.db")
 	if err != nil {
 		t.Fatal(err)
@@ -49,25 +49,87 @@ func TestViewerLoginIsIsolatedAndReadOnly(t *testing.T) {
 		}
 		w.WriteHeader(204)
 	}))
+	// A sessão do painel atravessa os mesmos endpoints do aplicativo. As rotas
+	// administrativas e de regras continuam barrando pela conta, logo depois
+	// deste middleware.
 	for _, tc := range []struct {
 		method, path string
-		status       int
 	}{
-		{"GET", "/cameras", 204}, {"GET", "/users", 204}, {"GET", "/events", 204},
-		{"POST", "/cameras/a/live/webrtc/whep", 204}, {"PATCH", "/cameras/a/live/webrtc/whep/session", 204}, {"DELETE", "/cameras/a/live/webrtc/whep/session", 204},
-		{"POST", "/cameras", 403}, {"PUT", "/rules/a", 403}, {"POST", "/me/location", 403}, {"POST", "/events/a/acknowledge", 403}, {"POST", "/system/update", 403}, {"DELETE", "/users/a", 403}, {"POST", "/cameras/a/ptz", 403},
+		{"GET", "/cameras"}, {"GET", "/users"}, {"GET", "/events"},
+		{"POST", "/cameras"}, {"PUT", "/cameras/a"}, {"DELETE", "/cameras/a"},
+		{"POST", "/cameras/a/discovery"}, {"POST", "/cameras/a/ptz"}, {"PUT", "/cameras/a/ptz/startup"},
+		{"POST", "/cameras/a/live/webrtc/whep"}, {"PATCH", "/cameras/a/live/webrtc/whep/session"}, {"DELETE", "/cameras/a/live/webrtc/whep/session"},
+		{"POST", "/lights"}, {"POST", "/lights/discovery"}, {"POST", "/lights/import/tuya"}, {"PUT", "/lights/a"}, {"DELETE", "/lights/a"}, {"PUT", "/lights/a/state"},
+		{"POST", "/remotes"}, {"PUT", "/remotes/a"}, {"DELETE", "/remotes/a"}, {"POST", "/remotes/a/pair"}, {"POST", "/remotes/a/keys"},
+		{"POST", "/events/a/acknowledge"}, {"POST", "/events/acknowledge-all"},
+		{"POST", "/places"}, {"PUT", "/places/a"}, {"DELETE", "/places/a"}, {"PUT", "/me"}, {"POST", "/me/location"}, {"POST", "/me/password"},
+		{"PUT", "/rules/a"}, {"PUT", "/rules/a/recipients"}, {"POST", "/rules"},
+		{"PUT", "/admin/users/a"}, {"DELETE", "/admin/users/a"}, {"POST", "/pairing-sessions"},
+		{"PUT", "/settings/retention"}, {"PUT", "/settings/push"}, {"PUT", "/settings/features/personal"}, {"POST", "/system/update"},
+		{"PUT", "/favorites/light/a"},
 	} {
 		r := httptest.NewRequest(tc.method, tc.path, nil)
 		r.Header.Set("Authorization", "Bearer "+viewer.Token)
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
-		if w.Code != tc.status {
+		if w.Code != 204 {
 			t.Errorf("%s %s: %d", tc.method, tc.path, w.Code)
 		}
 	}
-	r := httptest.NewRequest("DELETE", "/viewer-session", nil)
-	r.Header.Set("Authorization", "Bearer "+viewer.Token)
+	// O cookie continua protegido contra CSRF mesmo com a autorização ampliada.
+	cookieRequest := func(header, site, origin string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("PUT", "https://home.test/cameras/a", nil)
+		r.AddCookie(&http.Cookie{Name: ViewerCookie, Value: viewer.Token})
+		r.Header.Set("X-Valky-Viewer", header)
+		r.Header.Set("Sec-Fetch-Site", site)
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := cookieRequest("", "same-origin", ""); w.Code != 403 {
+		t.Fatal("cookie without CSRF header accepted")
+	}
+	if w := cookieRequest("1", "cross-site", ""); w.Code != 403 {
+		t.Fatal("cross-site cookie accepted")
+	}
+	if w := cookieRequest("1", "same-origin", "https://evil.test"); w.Code != 403 {
+		t.Fatal("foreign origin cookie accepted")
+	}
+	if w := cookieRequest("1", "same-origin", "https://home.test"); w.Code != 204 {
+		t.Fatal("same-origin cookie rejected")
+	}
+	// Admin e regras continuam decididos pela conta, não pelo cookie.
+	memberAdmin := m.Middleware(m.RequireAdmin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })))
+	memberRules := m.Middleware(m.RequireRules(true, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })))
+	for name, handler := range map[string]http.Handler{"admin": memberAdmin, "rules": memberRules} {
+		r := httptest.NewRequest("PUT", "/admin/users/a", nil)
+		r.AddCookie(&http.Cookie{Name: ViewerCookie, Value: viewer.Token})
+		r.Header.Set("X-Valky-Viewer", "1")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != 403 {
+			t.Fatalf("member viewer passed %s middleware: %d", name, w.Code)
+		}
+	}
+	adminViewer, err := testBrowser(t, m, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminHandler := m.Middleware(m.RequireAdmin(m.RequireRules(true, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))))
+	r := httptest.NewRequest("PUT", "/admin/users/a", nil)
+	r.AddCookie(&http.Cookie{Name: ViewerCookie, Value: adminViewer.Token})
+	r.Header.Set("X-Valky-Viewer", "1")
 	w := httptest.NewRecorder()
+	adminHandler.ServeHTTP(w, r)
+	if w.Code != 204 {
+		t.Fatal("admin viewer was blocked")
+	}
+	r = httptest.NewRequest("DELETE", "/viewer-session", nil)
+	r.Header.Set("Authorization", "Bearer "+viewer.Token)
+	w = httptest.NewRecorder()
 	m.Middleware(http.HandlerFunc(m.EndViewerSession)).ServeHTTP(w, r)
 	if w.Code != 204 {
 		t.Fatal(w.Code)

@@ -43,33 +43,6 @@ func (m *Manager) authenticateViewer(ctx context.Context, token string) (string,
 	return id, userID, admin == 1, nil
 }
 
-// WHEP negotiates playback; it does not modify camera settings. No other
-// non-GET operation (PTZ, acknowledgement, update, detection or location) passes.
-func viewerRequestAllowed(r *http.Request) bool {
-	if r.Method == http.MethodGet || r.Method == http.MethodHead {
-		return true
-	}
-	if r.Method == http.MethodDelete && r.URL.Path == "/viewer-session" {
-		return true
-	}
-	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	// O painel pode acender lâmpadas e usar o controle da TV: são exatamente as
-	// operações que o aplicativo faz, e o painel existe para a casa ser operada
-	// também pelo navegador. O resto continua só na mão de administrador.
-	if len(parts) == 3 && parts[1] != "" {
-		switch {
-		case parts[0] == "lights" && parts[2] == "state" && r.Method == http.MethodPut:
-			return true
-		case parts[0] == "remotes" && (parts[2] == "keys" || parts[2] == "power" || parts[2] == "text") && r.Method == http.MethodPost:
-			return true
-		}
-	}
-	if len(parts) < 5 || parts[0] != "cameras" || parts[1] == "" || parts[2] != "live" || parts[3] != "webrtc" || parts[4] != "whep" {
-		return false
-	}
-	return (len(parts) == 5 && r.Method == http.MethodPost) || (len(parts) == 6 && parts[5] != "" && (r.Method == http.MethodDelete || r.Method == http.MethodPatch))
-}
-
 const ViewerCookie = "__Host-valky-viewer"
 
 func SetViewerCookie(w http.ResponseWriter, token string) {
@@ -143,27 +116,6 @@ func (m *Manager) EndViewerSession(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Browser administration is deliberately limited to user management and rule
-// recipients; ordinary viewer sessions retain their existing read-only scope.
-func browserAdminRequestAllowed(r *http.Request) bool {
-	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	if len(parts) == 3 && parts[0] == "admin" && parts[1] == "users" && parts[2] != "" {
-		return r.Method == "PUT" || r.Method == "DELETE"
-	}
-	if len(parts) == 3 && parts[0] == "rules" && parts[2] == "recipients" {
-		return r.Method == "PUT"
-	}
-	return r.URL.Path == "/pairing-sessions" && r.Method == "POST"
-}
-
-// Mutations that are available to personal browser accounts still pass the
-// endpoint's authorization middleware and same-origin cookie checks.
-func browserAccountRequestAllowed(r *http.Request) bool {
-	if (r.URL.Path == "/me/credentials" || r.URL.Path == "/me/password") && r.Method == http.MethodPost {
-		return true
-	}
-	// Quem tem permissão de edição de regras ajusta destinatários pelo painel; a
-	// autorização real continua no middleware de regras.
-	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	return len(parts) == 3 && parts[0] == "rules" && parts[1] != "" && parts[2] == "recipients" && r.Method == http.MethodPut
-}
+// O painel compartilha os endpoints do aplicativo. Não existe uma lista de
+// métodos permitidos aqui: cada rota decide pela conta (administrador, regras e
+// chaves de recursos), do mesmo jeito que a sessão de um celular pareado.

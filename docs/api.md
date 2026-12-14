@@ -48,7 +48,7 @@ As mensagens do servidor são escritas em inglês e traduzidas para pt-BR por pa
 | `204` | Concluído sem corpo (remoções, `DELETE /viewer-session`). |
 | `400` | Corpo ou parâmetro inválido. |
 | `401` | Credencial ausente, inválida ou expirada. |
-| `403` | Permissão insuficiente (administrador, regras) ou operação não permitida para a sessão de consulta. |
+| `403` | Permissão insuficiente (administrador, regras) ou requisição de navegador sem a proteção CSRF. |
 | `404` | Recurso não encontrado. |
 | `409` | Conflito, como criar o primeiro administrador quando ele já existe. |
 | `429` | Limite por minuto excedido; inclui `Retry-After: 60` e `Cache-Control: no-store`. |
