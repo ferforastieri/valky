@@ -1014,7 +1014,7 @@ async function openCamera(cameraId: string) {
     <div class="camera-live-main">
       <div class="media-stage camera-stage"><video id="live-video" autoplay muted playsinline controls></video><div id="live-overlay" class="live-overlay">${loading("Conectando…")}</div></div>
       <p id="live-status" class="notice" role="status">Preparando o vídeo…</p>
-      <div class="media-actions"><button id="camera-reconnect">${icon("refresh")} Reconectar</button><button id="camera-snapshot">${icon("camera")} Captura</button><button id="camera-recording">${icon("download")} Últimos 30 s</button><button id="camera-stats">${icon("activity")} Estatísticas</button><button id="camera-favorite" class="quiet" aria-pressed="${camera.favorite}">${icon("star")} ${camera.favorite ? "Favorita" : "Favoritar"}</button></div>
+      <div class="media-actions"><button id="camera-reconnect">${icon("refresh")} Reconectar</button><button id="camera-sound">${icon("activity")} Som</button><button id="camera-fullscreen">${icon("grid")} Tela cheia</button><button id="camera-snapshot">${icon("camera")} Captura</button><button id="camera-recording">${icon("download")} Últimos 30 s</button><button id="camera-stats">${icon("activity")} Estatísticas</button><button id="camera-favorite" class="quiet" aria-pressed="${camera.favorite}">${icon("star")} ${camera.favorite ? "Favorita" : "Favoritar"}</button></div>
       <div id="camera-captured"></div>
       ${canPtz || canZoom ? `<section class="camera-controls">${canPtz ? '<div class="ptz-pad" aria-label="Controle PTZ"><button class="ptz-up" data-ptz-pan="0" data-ptz-tilt="0.65" aria-label="Mover para cima">▲</button><button class="ptz-left" data-ptz-pan="-0.65" data-ptz-tilt="0" aria-label="Mover para a esquerda">◀</button><button class="ptz-ok" disabled aria-label="Centro">●</button><button class="ptz-right" data-ptz-pan="0.65" data-ptz-tilt="0" aria-label="Mover para a direita">▶</button><button class="ptz-down" data-ptz-pan="0" data-ptz-tilt="-0.65" aria-label="Mover para baixo">▼</button></div>' : ""}${canZoom ? '<div class="zoom-controls"><span>Zoom</span><button id="zoom-out" aria-label="Afastar">−</button><button id="zoom-in" aria-label="Aproximar">+</button></div>' : ""}</section>` : ""}
       ${canPtz ? '<section id="presets" class="presets-section"><div class="section-title"><h2>Posições fixas</h2></div><div id="preset-list">Carregando…</div><div class="preset-form"><input id="preset-name" placeholder="Nome da posição" maxlength="60" aria-label="Nome da posição"><button id="preset-save">Salvar posição</button></div></section>' : ""}
@@ -1050,6 +1050,14 @@ async function openCamera(cameraId: string) {
   connect();
   modalCleanups.push(() => stop());
   $("#camera-reconnect").onclick = connect;
+  $("#camera-sound").onclick = (event) => {
+    video.muted = !video.muted;
+    (event.currentTarget as HTMLButtonElement).innerHTML = `${icon("activity")} ${video.muted ? "Som" : "Mudo"}`;
+  };
+  $("#camera-fullscreen").onclick = () => {
+    if (!document.fullscreenElement) void video.requestFullscreen?.().catch(() => toast("Este navegador não abriu a tela cheia.", true));
+    else void document.exitFullscreen?.();
+  };
 
   const captured = $("#camera-captured");
   $("#camera-snapshot").onclick = async (event) => {
